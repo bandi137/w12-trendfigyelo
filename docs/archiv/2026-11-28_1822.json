@@ -1,0 +1,31 @@
+{
+  "kozzetetel": "2026-11-28_1822",
+  "generated": "2026-11-28 18:22",
+  "category": "cs.CL",
+  "n_papers": 25625,
+  "months": "2025-11 – 2026-10",
+  "downloaded": "2026-11-24 – 2026-11-25",
+  "sampling": "napi",
+  "per_month": 3000,
+  "emb_model": "intfloat/multilingual-e5-base",
+  "emb_dim": 768,
+  "llm_model": "gemini-3.5-flash-lite",
+  "code_version": "94e69d0",
+  "data_checksum": "papers.csv: e7c402bc4d2b · embeddings.npy: e36d02281d1e",
+  "beallitasok": {
+    "n_topics": 25,
+    "n_show": 8,
+    "top_k": 5
+  },
+  "kerdesek": [
+    "Milyen módszereket javasolnak mostanában a nagy nyelvi modellek hallucinációinak csökkentésére?",
+    "What are recent approaches to evaluating LLM agents?",
+    "Hogyan változott az Agentic RAG és a GraphRAG architektúrák alkalmazása a hosszú kontextusablakos (long-context) modellekkel szemben az elmúlt 12 hónap kutatásaiban, és mely benchmarkokon mutatják a legnagyobb pontosságnövekedést a hagyományos (naiv) RAG-hoz képest?"
+  ],
+  "kiertekeles": {
+    "kerdesek": 60,
+    "hit@1": 0.37,
+    "hit@5": 0.53,
+    "hit@10": 0.53
+  }
+}
