@@ -18,18 +18,22 @@ Sümegi András ([bandi137](https://github.com/bandi137)), Süle Szilvia ([SuleS
 | Fájl | Tartalom |
 | --- | --- |
 | `W12_trendfigyelo_rag.ipynb` | Colab notebook: beállítások, hívások, eredmények |
-| `trendfigyelo/data.py` | arXiv-letöltés hónaponként, a hónapok külön tárolva a Drive-on (`FRISSITES`: auto / mindig / soha) |
-| `trendfigyelo/embed.py` | Vektorizálás (`intfloat/multilingual-e5-base`) |
+| `trendfigyelo/data.py` | arXiv-letöltés hónaponként, a hónap minden napjáról (havonta legfeljebb `PER_MONTH` cikk), a hónapok külön tárolva a Drive-on (`FRISSITES`: auto / mindig / soha) |
+| `trendfigyelo/embed.py` | Vektorizálás (`intfloat/multilingual-e5-base`), cikkenkénti gyorsítótárral |
 | `trendfigyelo/rag.py` | Visszakeresés, válaszgenerálás, hivatkozás-ellenőrzés |
+| `trendfigyelo/verify.py` | A hivatkozások tartalmi ellenőrzése egy második modellhívással |
 | `trendfigyelo/trends.py` | Témák (KMeans + c-TF-IDF kulcsszavak), havi trendek, LLM-es témanevek, táblázat, grafikon |
 | `trendfigyelo/prompts.py` | Az összes prompt |
-| `trendfigyelo/evaluate.py` | Kiértékelés (hit@1/5/10), tesztkérdések beolvasása |
+| `trendfigyelo/evaluate.py` | Kiértékelés (hit@1/5/10, a jó cikk helyezése), tesztkérdések beolvasása |
+| `trendfigyelo/evalviz.py` | A kiértékelés ábrái: helyezések négyzetrácsa, a kézi pontozás ábrája |
+| `trendfigyelo/answersheet.py` | Válaszlap a kézi pontozáshoz (Markdown), és a kitöltött válaszlap beolvasása |
 | `trendfigyelo/app.py` | Gradio webes felület: Kérdezz, Tématérkép, Trendek, Kiértékelés, Közzététel |
 | `trendfigyelo/tmap.py` | Tématérkép: a cikkek 2D-s térképe (UMAP; a témák állítható erővel összehúzva), a témák növekedése szerint színezve, hónapcsúszkával |
 | `trendfigyelo/report.py` | Önálló HTML-jelentés (interaktív Plotly-grafikonok) |
 | `trendfigyelo/publish.py` | Közzététel a GitHub Pages-re egyetlen commitban (GitHub API, token) |
 | `docs/` | A GitHub Pages weboldal; közzétételi útmutató: `docs/KOZZETETEL.md` |
-| `eval/kerdesek.csv` | Tesztkérdések a várt cikkekkel (útmutató: `eval/README.md`) |
+| `eval/` | Tesztkérdések (`kerdesek.csv`), eredmények (`eval.csv`), a pontozott válaszlap, az ellenőrzés menete (`ellenorzes.md`); útmutató: `eval/README.md` |
+| `screenshots/` | Képernyőképek és a végleges kiértékelés ábrái |
 | `tests/` | Offline tesztek kitalált adaton és szimulált LLM-mel |
 
 ## Használat Colabban
@@ -37,10 +41,12 @@ Sümegi András ([bandi137](https://github.com/bandi137)), Süle Szilvia ([SuleS
 1. Nyisd meg a notebookot a fenti gombbal, és állítsd be: *Runtime → Change runtime type → T4 GPU*.
 2. A 🔑 *Secrets* fülön vedd fel a `GEMINI_API_KEY` titkot.
 3. *Runtime → Run all*. Az adatok és a vektorok a Google Drive `W12_trendfigyelo/` mappájába mentődnek.
-   Minden lezárt hónap egyszer töltődik le (`honapok/ÉÉÉÉ-HH.csv`); új hónapnál csak az. A vektorok akkor
-   számolódnak újra (mind), ha a cikklista vagy a modell változott.
+   Minden lezárt hónap egyszer töltődik le (`honapok/ÉÉÉÉ-HH.csv`); új hónapnál csak az. A vektorok cikkenként
+   tárolódnak: csak az új vagy módosult cikkek vektorizálódnak (más modellnél mind). Ha többen dolgoztok, elég
+   egyszer letölteni, és a Drive-mappát megosztani.
 
-**Webes felület:** a notebook 7. szakasza elindítja (nyilvános `….gradio.live` link a Colab-munkamenet végéig).
+**Webes felület:** a notebook 7. szakasza elindítja (nyilvános `….gradio.live` link a Colab-munkamenet végéig;
+ha a Gradio megosztó szervere éppen nem érhető el, a cella a Colab saját, csak a futtatónak működő linkjét adja).
 A felület jelszava a *Secrets* fül `UI_PASSWORD` titka (felhasználónév: `w12`).
 A *Közzététel* gombhoz kell egy `GITHUB_TOKEN` a *Secrets* fülön – útmutató: [`docs/KOZZETETEL.md`](docs/KOZZETETEL.md).
 

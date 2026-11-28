@@ -20,7 +20,7 @@ A november 23-i ellenőrzés óta változott részek kipróbálása **valódi ad
 | # | Mit csinálj | Mit kell látnod | Eredmény |
 |---|---|---|---|
 | E1 | Ha a 2. pont szerint **te** töltöd le az új adatot: nyisd meg a notebookot frissen a GitHubról (README: „Open in Colab”), majd **Runtime → Run all**. Ha András tölti le, előbb a megosztott mappát kell beállítani (2. pont), és csak utána futtatni. | Az 1. szakaszban `PER_MONTH = 3000`. A 2. szakasz hónaponként kiírja: „… 10/30 nap, N cikk”, végül „ÉÉÉÉ-HH N cikk letöltve”; a 12 hónap kb. 25–40 perc, összesen kb. 20–25 ezer cikk. A vektorizálás és a térkép egyszer teljesen újraszámolódik (néhány perc). Második futáskor minden a Drive-ról töltődik. | OK|
-| E2 | Új kódcellában: `!cd /content/repo && python -m pytest -q` | `67 passed` (a figyelmeztetések nem számítanak). | OK|
+| E2 | Új kódcellában: `!cd /content/repo && python -m pytest -q` | `73 passed` (a figyelmeztetések nem számítanak). | OK|
 | E3 | Nézd meg a jelentés fejlécében az „adat letöltve” dátumot, és a 6. szakasz (kiértékelés) figyelmeztetéseit. | Az új letöltés napja. Ha egy tesztkérdés várt cikke nincs az új adatban, a kiértékelés figyelmeztet; ezeket a kérdéseket írd ide (az `eval/kerdesek.csv` várt azonosítóját át kell nézni). | OK|
 
 ### 1.2. A felület védelme
@@ -134,13 +134,20 @@ Az új `eval/kerdesek.csv`: 60 kérdés (30 magyar, 30 angol; ebből 20 a koráb
 | U5b | A pontozás után számold ki: az átlagot; az átlagot a „forráshiány” megjegyzésű válaszok nélkül; a legalább 4 pontos válaszok számát; az 1–2 pontos válaszok számát. Írd ide mind a négyet. | Az előre rögzített mérce (dokumentáció 4.6): átlag 4,0 felett jó, 3,5–4,0 elfogadható, 3,5 alatt gyenge; jó, ha a 12-ből legalább 9 válasz legalább 4 pontos, és legfeljebb 1 válasz 1–2 pontos. | |
 | U6 | A végén: Közzététel (csak a szükséges kérdés–válaszokkal), és írd ide az archív oldal nevét. | A dokumentáció 4.4–4.6 számai ebből frissülnek. | |
 
+**Eredmény (2026. november 28.).** Szilvia mind a 60 választ pontozta ([válaszlap](valaszlap_2026-11-28_1246.md), összesítéssel a végén). A számokat és az elemzést a [dokumentáció 4.6 pontja](../W12_DOCUMENTATION.md#46-kiértékelés) tartalmazza: keresés hit@5 = 32/60 (magyar 10/30, angol 22/30); pontozás átlaga 3,58 (forráshiány nélkül 3,80), legalább 4 pontos 27/60, 1–2 pontos 7/60 – az előre rögzített mérce szerint elfogadható. A hét 2 pontos válaszból öt a prompt mintaazonosítóját másolta; a promptot javítottuk, ezek újramérése: **U7**.
+
+| # | Mit csinálj | Mit kell látnod | Eredmény |
+|---|---|---|---|
+| U7 | Első cella + Run after, majd a Kiértékelés fül „Válaszlap a kézi pontozáshoz” részében a „Csak ezek a kérdések” mezőbe: `HU08, HU25, EN05, EN08, EN17`, és „Válaszlap készítése”. Pontozd az öt választ ugyanazzal a mércével, és írd ide a pontokat. | A válaszok a kapott cikkek valódi azonosítójára hivatkoznak, nem a `2501.01234`-re. Ha valamelyik mégis, írd ide. | |
+| U8 | A végleges közzététel előtt: Kiértékelés fül → „Kiértékelés futtatása”, Trendek fül → témák és összefoglaló, Közzététel fül → csak a szükséges kérdés–válaszok, majd Közzététel. Írd ide az archív oldal nevét. | A jelentés Kiértékelés részében 60 kérdés (10-es sorokban) és a pontozás eloszlása; az összefoglaló nem állít okot vagy minőséget; a lábléc az adat ellenőrzőösszegét is mutatja. A `docs/futas.json` megjelenik a repóban. | |
+
 ## 3. Még nyitott a korábbi ellenőrzésből
 
 A [dokumentáció 6. pontja](../W12_DOCUMENTATION.md#6-ismert-hibák-szükséges-módosítások-és-továbbfejlesztési-lehetőségek) szerint (2026. november 24.):
 
 - ~~**Növekedési mutató leírása.**~~ **Javítva (november 25.):** a jelentés Trendek része, a felület Trendek füle és a notebook 5. szakasza kiírja a simítást (mindkét részarány +0,5 százalékpont), példával: 1 %-ról 10 %-ra nőve 7×, nem 10×. A grafikon alcíme is jelzi. Ellenőrzés: R4.
-- **Óvatosabb összefoglaló.** A `SUMMARY_PROMPT` csak a mért részarány-változásokról kérjen szöveget, minőségi és ok-okozati állítások nélkül.
-- **Futásrekord.** Kódverzió, modellek, beállítások és az adatok ellenőrzőösszege a jelentés fejlécében és egy `futas.json`-ban.
+- ~~**Óvatosabb összefoglaló.**~~ **Javítva (november 28.):** a `SUMMARY_PROMPT` csak a mért részarány-változásokról kér szöveget, és kifejezetten tiltja az ok-okozati és minősítő állításokat. Ellenőrzés: a következő közzététel összefoglalója (U8).
+- ~~**Futásrekord.**~~ **Javítva (november 28.):** minden közzététel mellé `docs/futas.json` (és `archiv/<címke>.json`) kerül; az adat ellenőrzőösszege a jelentés láblécében is látszik.
 - ~~**Hivatkozás-ellenőrzés.**~~ **Javítva (november 25.):** a hivatkozott állításokat egy második modellhívás a hivatkozott cikkek absztraktjával veti össze (✅ / ⚠️ / ❌, indoklással). Ellenőrzés: K5–K6.
 - ~~**Közzététel.**~~ **Javítva (november 25.):** a Közzététel fülön kijelölhetők a közzéteendő kérdés–válaszok; minden közzététel külön archív oldalt kap (dátum és időpont). Ellenőrzés: P1–P3.
 - **Témanevek.** A gyűjtőtéma jelölése; a nevek futásonként változhatnak (lásd a 2. pontot). Az új, nagyobb adaton érdemes kipróbálni több témát is (`N_TOPICS` 35–40).
@@ -152,5 +159,6 @@ A [dokumentáció 6. pontja](../W12_DOCUMENTATION.md#6-ismert-hibák-szükséges
 | Dátum | Hol | Mit tapasztaltál | Javaslat |
 |---|---|---|---|
 | 2026-11-25 | `trendfigyelo/tmap.py`, `_fingerprint()` – a térkép-gyorsítótár | A gyorsítótár ellenőrzése a teljes vektorállományt, a cikkazonosítókat, a vetítési módszert és az UMAP-paramétereket figyeli, a véletlen kezdőértéket (`seed`) azonban nem. Más `seed` mellett a program a korábban kiszámított térképet töltheti be. Prioritás: alacsony, az alapbeállításokkal nem okoz hibát. | A `seed` kerüljön az ellenőrző adatok közé. **Javítva (november 25.):** a `seed` a `terkep.json`-ba kerül, eltérés esetén a térkép újraszámolódik; a korábbi, `seed` nélküli tárolás az alapértékkel (42) készültnek számít, ezért nem számolódik újra feleslegesen. Teszt: `test_map_coords_cached_and_recomputed`. |
-| 2026-11-25| gradio.live Közzététel fül| A »Közzéteendő kérdések és válaszok« egyetlen közös konténerben (dobozban), egymás után ömlesztve, strukturálatlanul jelennek meg. Ugyanígy az »Archív jelentések« is egybefolyva, tagolás nélkül kerülnek listázásra.| Alakítsd át a megjelenítést úgy, hogy minden egyes elem különálló kártyaként vagy jól elkülönített listaelemként jelenjen meg, egyértelmű vizuális tagolással.|
-| 2026-11-25|  Közzétett HTML |             Telefonon keskeny képernyőn a Térképen a kérdésválasztó a csúszka alatt van. Ez OK, de nem lehet kérdést választani, mert a térkép boxából lefelé kilóg a lista, és nem látszik.             |          A kérdésválasztót úgy kell elhelyezni, hogy legördítéskor az opciók láthatók legyenek.          |
+| 2026-11-25| gradio.live Közzététel fül| A »Közzéteendő kérdések és válaszok« egyetlen közös konténerben (dobozban), egymás után ömlesztve, strukturálatlanul jelennek meg. Ugyanígy az »Archív jelentések« is egybefolyva, tagolás nélkül kerülnek listázásra.| Alakítsd át a megjelenítést úgy, hogy minden egyes elem különálló kártyaként vagy jól elkülönített listaelemként jelenjen meg, egyértelmű vizuális tagolással. **Javítva (november 28.):** soronként egy elem, elválasztó vonallal.|
+| 2026-11-25|  Közzétett HTML |             Telefonon keskeny képernyőn a Térképen a kérdésválasztó a csúszka alatt van. Ez OK, de nem lehet kérdést választani, mert a térkép boxából lefelé kilóg a lista, és nem látszik.             |          A kérdésválasztót úgy kell elhelyezni, hogy legördítéskor az opciók láthatók legyenek. **Javítva (november 28.):** keskeny képernyőn felfelé nyílik.          |
+| 2026-11-28 | notebook 7. szakasz | „Could not create share link … login to server failed: session shutdown”: a gradio.live link nem jött létre, a felület nem volt elérhető. | **Javítva (november 28.):** a cella ilyenkor kiírja az okot (a Gradio megosztó szerverének kiesése), és megadja a Colab saját linkjét; nyilvános linkhez néhány perc múlva újra kell futtatni. |

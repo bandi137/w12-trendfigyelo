@@ -23,4 +23,16 @@ vart_cikkek,keszitette,kerdes
 2. Olvasd el a címeket és az absztraktokat, és csak azt írd be, ami **tényleg válaszol a kérdésre**.
 3. Ne csak a `rag.retrieve()` első találatait másold be, különben a mérés önmagát igazolja.
 
-Cél: 15–20 kérdés, vegyesen magyar és angol, könnyű és nehéz. A betöltő figyelmeztet, ha egy azonosító nincs az adatok között (elírás).
+A végleges mérés 60 kérdéssel készült (30 magyar, 30 angol). A betöltő figyelmeztet, ha egy azonosító nincs az
+adatok között (elírás, vagy kívül esik a letöltött hónapokon); ha egy kérdés egyik várt cikke sincs az adatban,
+a kérdést kihagyja, mert a keresés nem is találhatná meg.
+
+## A többi fájl
+
+| Fájl | Tartalom |
+| --- | --- |
+| `eval.csv` | A keresés eredménye kérdésenként: kód (HU01…, EN01…), hit@1/5/10, a jó cikk helyezése, nyelv, várt cikk. A Kiértékelés fül ide is menti (a Drive-ra). |
+| `valaszlap_*.md` | Válaszlap a kézi pontozáshoz: a felület Kiértékelés fülén készül („Válaszlap a kézi pontozáshoz”). Kérdésenként a válasz, az átadott források, a hivatkozás-ellenőrzés ítéletei és a kitöltendő „Pont (1–5)” / „Megjegyzés” sor; a pontozás szempontjai a fájl elején. |
+| `qa_pontozas.md` / `qa_pontozas.csv` | A kitöltött pontozás. A felület sorrendben a `qa_pontozas.md`-t, a legújabb kitöltött `valaszlap_*.md`-t, végül a `qa_pontozas.csv`-t olvassa. |
+| `qa_naplo.csv` | Az első leadás válasznaplója (2026. november 15.). |
+| `ellenorzes.md` | Szilvia ellenőrzési fájlja: tesztelési feladatok, eredmények, nyitott tételek, új megállapítások. |
