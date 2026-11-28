@@ -32,6 +32,6 @@ a kérdést kihagyja, mert a keresés nem is találhatná meg.
 | Fájl | Tartalom |
 | --- | --- |
 | `eval.csv` | A keresés eredménye kérdésenként: kód (HU01…, EN01…), hit@1/5/10, a jó cikk helyezése, nyelv, várt cikk. A Kiértékelés fül ide is menti (a Drive-ra). |
-| `valaszlap_*.md` | Válaszlap a kézi pontozáshoz: a felület Kiértékelés fülén készül („Válaszlap a kézi pontozáshoz”). Kérdésenként a válasz, az átadott források, a hivatkozás-ellenőrzés ítéletei és a kitöltendő „Pont (1–5)” / „Megjegyzés” sor; a pontozás szempontjai a fájl elején. |
-| `qa_pontozas.md` / `qa_pontozas.csv` | A kitöltött pontozás. A felület sorrendben a `qa_pontozas.md`-t, a legújabb kitöltött `valaszlap_*.md`-t, végül a `qa_pontozas.csv`-t olvassa. |
+| `valaszlap_ÉÉÉÉ-HH-NN_ÓÓPP.md` | Válaszlap a kézi pontozáshoz: a felület Kiértékelés fülén készül („Válaszlap a kézi pontozáshoz”), a kérdések egyenként is kijelölhetők. Kérdésenként a válasz, az átadott források, a hivatkozás-ellenőrzés ítéletei és a kitöltendő „Pont (1–5)” / „Megjegyzés” sor; a pontozás szempontjai a fájl elején. Minden készítés új fájl; a kitöltöttet saját nevén kell ide feltölteni. A korábbi értékeléseket a válaszlapok őrzik. |
+| `qa_pontozas.csv` | Kérdésenként a **legutolsó** értékelés az összes kitöltött válaszlapból (kód, kérdés, pont, megjegyzés, melyik válaszlapból, válasz, források). A Kiértékelés fül „qa_pontozas.csv frissítése a GitHubon” gombja állítja elő, vagy: `python -m trendfigyelo.answersheet eval`. A felület ábrája ugyanezzel a szabállyal közvetlenül a válaszlapokból készül. |
 | `ellenorzes.md` | Szilvia ellenőrzési fájlja: tesztelési feladatok, eredmények, nyitott tételek, új megállapítások. |

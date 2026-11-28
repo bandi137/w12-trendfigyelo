@@ -20,7 +20,7 @@ A november 23-i ellenőrzés óta változott részek kipróbálása **valódi ad
 | # | Mit csinálj | Mit kell látnod | Eredmény |
 |---|---|---|---|
 | E1 | Ha a 2. pont szerint **te** töltöd le az új adatot: nyisd meg a notebookot frissen a GitHubról (README: „Open in Colab”), majd **Runtime → Run all**. Ha András tölti le, előbb a megosztott mappát kell beállítani (2. pont), és csak utána futtatni. | Az 1. szakaszban `PER_MONTH = 3000`. A 2. szakasz hónaponként kiírja: „… 10/30 nap, N cikk”, végül „ÉÉÉÉ-HH N cikk letöltve”; a 12 hónap kb. 25–40 perc, összesen kb. 20–25 ezer cikk. A vektorizálás és a térkép egyszer teljesen újraszámolódik (néhány perc). Második futáskor minden a Drive-ról töltődik. | OK|
-| E2 | Új kódcellában: `!cd /content/repo && python -m pytest -q` | `73 passed` (a figyelmeztetések nem számítanak). | OK|
+| E2 | Új kódcellában: `!cd /content/repo && python -m pytest -q` | `76 passed` (a figyelmeztetések nem számítanak). | OK|
 | E3 | Nézd meg a jelentés fejlécében az „adat letöltve” dátumot, és a 6. szakasz (kiértékelés) figyelmeztetéseit. | Az új letöltés napja. Ha egy tesztkérdés várt cikke nincs az új adatban, a kiértékelés figyelmeztet; ezeket a kérdéseket írd ide (az `eval/kerdesek.csv` várt azonosítóját át kell nézni). | OK|
 
 ### 1.2. A felület védelme
@@ -138,7 +138,7 @@ Az új `eval/kerdesek.csv`: 60 kérdés (30 magyar, 30 angol; ebből 20 a koráb
 
 | # | Mit csinálj | Mit kell látnod | Eredmény |
 |---|---|---|---|
-| U7 | Első cella + Run after, majd a Kiértékelés fül „Válaszlap a kézi pontozáshoz” részében a „Csak ezek a kérdések” mezőbe: `HU08, HU25, EN05, EN08, EN17`, és „Válaszlap készítése”. Pontozd az öt választ ugyanazzal a mércével, és írd ide a pontokat. | A válaszok a kapott cikkek valódi azonosítójára hivatkoznak, nem a `2501.01234`-re. Ha valamelyik mégis, írd ide. | |
+| U7 | Első cella + Run after. A Kiértékelés fül „Válaszlap a kézi pontozáshoz” részében a „Kérdések egyenként” listában jelöld ki: HU08, HU25, EN05, EN08, EN17 (a „Legfeljebb 2 pontosak” gomb mind a hetet kijelöli; az EN15 és EN23 nem a prompthiba miatt kapott 2 pontot, azokat vedd ki, vagy hagyd bent, ha azokat is újra szeretnéd nézni), majd „Válaszlap készítése”. Pontozd ugyanazzal a mércével, töltsd fel a fájlt **saját nevén** az `eval/` mappába, végül nyomd meg a „qa_pontozas.csv frissítése a GitHubon” gombot. Írd ide a pontokat. | Új fájl keletkezik (`valaszlap_ÉÉÉÉ-HH-NN_ÓÓPP.md`), a november 28-i megmarad. A válaszok a kapott cikkek valódi azonosítójára hivatkoznak, nem a `2501.01234`-re. A frissítés után a listában és az ábrán az öt kérdésnél az új pont látszik, a `qa_pontozas.csv` `valaszlap` oszlopa az új fájlt mutatja. | |
 | U8 | A végleges közzététel előtt: Kiértékelés fül → „Kiértékelés futtatása”, Trendek fül → témák és összefoglaló, Közzététel fül → csak a szükséges kérdés–válaszok, majd Közzététel. Írd ide az archív oldal nevét. | A jelentés Kiértékelés részében 60 kérdés (10-es sorokban) és a pontozás eloszlása; az összefoglaló nem állít okot vagy minőséget; a lábléc az adat ellenőrzőösszegét is mutatja. A `docs/futas.json` megjelenik a repóban. | |
 
 ## 3. Még nyitott a korábbi ellenőrzésből

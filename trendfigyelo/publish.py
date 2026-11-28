@@ -35,13 +35,18 @@ def _check(resp, what):
     return resp.json() if resp.content else {}
 
 
-def archive_files(token, repo, branch="main", folder="docs", session=None):
-    """Az archívummappa összes fájlneve (jelentések és futásrekordok)."""
+def list_dir(token, repo, path, branch="main", session=None):
+    """Egy repóbeli mappa fájlneveinek listája (üres, ha a mappa nincs)."""
     s = _session(token, session)
-    r = s.get(f"{API}/repos/{repo}/contents/{folder}/archiv", params={"ref": branch}, timeout=30)
+    r = s.get(f"{API}/repos/{repo}/contents/{path}", params={"ref": branch}, timeout=30)
     if r.status_code == 404:
         return []
-    return [i.get("name", "") for i in _check(r, "Az archívum listázása")]
+    return [i.get("name", "") for i in _check(r, f"A(z) {path} mappa listázása")]
+
+
+def archive_files(token, repo, branch="main", folder="docs", session=None):
+    """Az archívummappa összes fájlneve (jelentések és futásrekordok)."""
+    return list_dir(token, repo, f"{folder}/archiv", branch, session)
 
 
 def list_archive(token, repo, branch="main", folder="docs", session=None):

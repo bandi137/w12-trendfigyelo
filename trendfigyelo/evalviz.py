@@ -129,7 +129,13 @@ def load_scores(path):
             return None
     else:
         df = pd.read_csv(path)
-    if not {"question", "pont"} <= set(df.columns):
+    return scores_frame(df)
+
+
+def scores_frame(df):
+    """A pontozás táblázatából (question, pont, megjegyzes „KÓD: …”) a megjelenítés táblázata: kód, kérdés, pont,
+    indoklás, nyelv_kod. None, ha hiányzik a szükséges oszlop."""
+    if df is None or not {"question", "pont"} <= set(df.columns):
         return None
     note = df.get("megjegyzes", pd.Series([""] * len(df))).fillna("").astype(str)
     codes = [re.match(r"\s*([A-Z]{2}\d{1,3})\s*:\s*", s) for s in note]

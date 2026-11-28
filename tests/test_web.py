@@ -578,22 +578,75 @@ def test_answer_sheet_continues_after_error(app, monkeypatch):
     assert "429 kvóta" in rows[0]["error"] and rows[1]["answer"] and not rows[1]["error"]
 
 
-def test_scores_from_repo_prefers_sheet_and_survives_bad_csv(tmp_path):
+def _sheet(rows):
+    out = "# Válaszlap\n\n**Pont** szabályok… | Pont | Mikor |\n|---|---|\n"
+    for code, q, p, note in rows:
+        out += (f"\n---\n\n## {code} · {q}\n\n### Válasz\n\nVálasz [[2601.00001](https://arxiv.org/abs/2601.00001)].\n\n"
+                "### A modellnek átadott források\n\n1. [2601.00001](https://arxiv.org/abs/2601.00001) – Cím (2026-01)\n\n"
+                f"### Értékelés\n\n**Pont (1–5):** {p}\n\n**Megjegyzés:** {note}\n")
+    return out
+
+
+def test_scores_from_repo_merges_latest_and_survives_bad_csv(tmp_path):
     from trendfigyelo.app import scores_from_repo
     ev = tmp_path / "eval"
     ev.mkdir()
     (ev / "qa_pontozas.csv").write_text('question,pont,megjegyzes\n"Mi az?",4,HU01: egy, kettő, három\n'
                                        '"Rossz sor",3,"x",y,z,w\n', encoding="utf-8")
     assert scores_from_repo(str(tmp_path)) is None                  # a hibás CSV nem dob kivételt
-    sheet = ("# Válaszlap\n\n---\n\n## HU01 · Mi az?\n\n**Pont (1–5):** 4\n\n**Megjegyzés:** Jó.\n\n---\n\n"
-             "## EN01 · What is it?\n\n**Pont (1–5):** 2\n\n**Megjegyzés:** Rossz hivatkozás.\n")
-    (ev / "valaszlap_2026-11-28_1246.md").write_text(sheet, encoding="utf-8")
+    (ev / "valaszlap_2026-11-28_1246.md").write_text(_sheet([("HU01", "Mi az?", 4, "Jó."),
+                                                              ("EN01", "What is it?", 2, "Rossz hivatkozás.")]), "utf-8")
     (ev / "valaszlap_2026-11-20_0900.md").write_text("# régi, kitöltetlen\n", encoding="utf-8")
     sc = scores_from_repo(str(tmp_path))
-    assert sc["kód"].tolist() == ["HU01", "EN01"] and sc.pont.tolist() == [4, 2]   # a legújabb kitöltött válaszlap
-    (ev / "qa_pontozas.md").write_text(sheet.replace("**Pont (1–5):** 2", "**Pont (1–5):** 5"), encoding="utf-8")
-    assert scores_from_repo(str(tmp_path)).pont.tolist() == [4, 5]                  # a qa_pontozas.md elsőbbséget kap
+    assert sc["kód"].tolist() == ["HU01", "EN01"] and sc.pont.tolist() == [4, 2]
+    (ev / "valaszlap_2026-11-29_1000.md").write_text(_sheet([("EN01", "What is it?", 5, "Javítva."),
+                                                              ("HU01", "Mi az?", "", "")]), "utf-8")   # HU01 nincs pontozva
+    sc = scores_from_repo(str(tmp_path))
+    assert sc.pont.tolist() == [4, 5] and sc["indoklás"].tolist() == ["Jó.", "Javítva."]   # a legutolsó értékelés
 
+
+def test_merge_sheets_latest_per_question_and_csv_roundtrip(tmp_path):
+    from trendfigyelo.answersheet import merge_sheets
+    old = _sheet([("HU08", "Miért?", 2, "Minta-azonosító."), ("HU09", "Hogyan?", 3, "Forráshiány."),
+                  ("EN05", "Why?", 2, "Minta.")])
+    new = _sheet([("HU08", "Miért?", 4, "Jó hivatkozás."), ("EN05", "Why?", 5, "Pontos.")])
+    m = merge_sheets({"valaszlap_2026-11-30_0910.md": new, "valaszlap_2026-11-28_1246.md": old})
+    assert m.kod.tolist() == ["HU08", "HU09", "EN05"] and m.pont.tolist() == [4, 3, 5]
+    assert m.valaszlap.tolist() == ["valaszlap_2026-11-30_0910.md", "valaszlap_2026-11-28_1246.md",
+                                    "valaszlap_2026-11-30_0910.md"]
+    assert m.megjegyzes[0] == "HU08: Jó hivatkozás." and m.answer[0] == "Válasz [2601.00001]." and m.sources[0] == "2601.00001"
+    path = tmp_path / "qa_pontozas.csv"
+    m.to_csv(path, index=False)
+    sc = tf.load_scores(str(path))
+    assert sc["kód"].tolist() == ["HU08", "HU09", "EN05"] and sc.pont.tolist() == [4, 3, 5]
+
+
+def test_answer_sheet_never_overwrites(app):
+    import pathlib
+    from trendfigyelo.app import archive_label
+    ids = app.df.id.tolist()
+    (pathlib.Path(app.repo_dir) / "eval" / "kerdesek.csv").write_text(
+        f"vart_cikkek,keszitette,kerdes\n{ids[0]},SuleSz,Mi újság a beszédfelismerésben?\n", encoding="utf-8")
+    first, _, _ = app.answer_sheet(1, 0, verify=False)
+    second, _, _ = app.answer_sheet(1, 0, verify=False)
+    assert first != second and pathlib.Path(first).exists() and pathlib.Path(second).exists()
+    assert tf.answersheet.sheet_label(second).startswith(tf.answersheet.sheet_label(first)[:15])
+    choices, low = app.sheet_choices()
+    assert choices[0][1] == "HU01" and "HU01 · Mi újság" in choices[0][0] and low == []
+
+
+def test_update_scores_on_github_merges_uploaded_sheets(app, monkeypatch):
+    sheets = {"valaszlap_2026-11-28_1246.md": _sheet([("HU01", "Mi az?", 2, "Minta.")]),
+              "valaszlap_2026-11-30_0910.md": _sheet([("HU01", "Mi az?", 5, "Javítva.")])}
+    monkeypatch.setattr("trendfigyelo.app.list_dir", lambda token, repo, path: list(sheets) + ["kerdesek.csv"])
+    monkeypatch.setattr("trendfigyelo.app.fetch_file", lambda token, repo, path: sheets[path.split("/")[-1]])
+    sent = {}
+    monkeypatch.setattr("trendfigyelo.app.publish_files", lambda files, token, repo, message: sent.update(
+        files=files, message=message) or {"sha": "abc1234", "commit_url": "u", "pages_url": "p"})
+    app.token_fn = lambda: "tok"
+    r = app.update_scores_on_github()
+    assert r["rows"] == 1 and r["sheets"] == 2 and list(sent["files"]) == ["eval/qa_pontozas.csv"]
+    assert "HU01: Javítva." in sent["files"]["eval/qa_pontozas.csv"] and "2 válaszlapból" in sent["message"]
 
 def test_rag_prompt_has_no_real_looking_example_id():
     import re as _re

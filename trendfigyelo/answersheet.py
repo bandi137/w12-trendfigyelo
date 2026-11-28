@@ -4,6 +4,7 @@ hivatkozás-ellenőrzés ítéleteit egyetlen Markdown-fájlba írja. A pontozó
 „Megjegyzés” sorokat, és visszatölti `eval/qa_pontozas.md` néven; a parse_sheet ebből állítja elő a
 pontozási táblázatot (ugyanazt, amit a qa_pontozas.csv adott).
 """
+import os
 import re
 
 import pandas as pd
@@ -181,3 +182,62 @@ def parse_sheet(text):
         rows.append({"question": h.group(2).strip(), "pont": int(m.group(1)),
                      "megjegyzes": f"{h.group(1)}: " + (" ".join(note.group(1).split()) if note else "")})
     return pd.DataFrame(rows, columns=["question", "pont", "megjegyzes"])
+
+
+# --- több válaszlap összesítése --------------------------------------------------------------------
+
+SHEET_NAME = re.compile(r"valaszlap_(\d{4}-\d{2}-\d{2}_\d{4}(?:-\d+)?)\.md$")
+
+
+def sheet_label(name):
+    """A válaszlap fájlnevéből az időcímke ('2026-11-28_1246'), vagy None."""
+    m = SHEET_NAME.search(str(name))
+    return m.group(1) if m else None
+
+
+def parse_sheet_full(text):
+    """Egy kitöltött válaszlap kérdésenként: kód, kérdés, pont (vagy None), megjegyzés, válasz, források."""
+    rows = []
+    heads = list(HEADING.finditer(text))
+    for i, h in enumerate(heads):
+        block = text[h.end(): heads[i + 1].start() if i + 1 < len(heads) else len(text)]
+        block = re.split(r"\n## Összesítés", block)[0]
+        m = re.search(r"\*\*Pont \(1–5\):\*\*[ \t]*([1-5])\b", block)
+        note = re.search(r"\*\*Megjegyzés:\*\*[ \t]*(.*?)(?=\n---|\n## |\Z)", block, re.S)
+        ans = re.search(r"### Válasz\s*\n(.*?)(?=\n### |\Z)", block, re.S)
+        src = re.search(r"### A modellnek átadott források\s*\n(.*?)(?=\n### |\Z)", block, re.S)
+        rows.append({"kod": h.group(1), "question": h.group(2).strip(), "pont": int(m.group(1)) if m else None,
+                     "megjegyzes": " ".join(note.group(1).split()) if note else "",
+                     "answer": re.sub(r"\[\[(\d{4}\.\d{4,5})\]\([^)]*\)\]", r"[\1]", ans.group(1).strip()) if ans else "",
+                     "sources": ", ".join(re.findall(r"^\d+\. \[(\d{4}\.\d{4,5})\]", src.group(1), re.M)) if src else ""})
+    return rows
+
+
+def merge_sheets(sheets):
+    """sheets: {fájlnév: szöveg}. Kérdésenként a legutolsó értékelés (a legújabb válaszlap, amelyben a kérdésnek van
+    pontja; a sorrend a fájlnév időcímkéje). A kérdést a szövege azonosítja, a kód a legújabb lapé. Visszaad: a
+    qa_pontozas.csv táblázata (kod, question, pont, megjegyzes „KÓD: …” alakban, valaszlap, answer, sources),
+    HU01…HU30, EN01… sorrendben."""
+    latest = {}
+    for name in sorted(sheets, key=lambda n: sheet_label(n) or ""):
+        for r in parse_sheet_full(sheets[name]):
+            if r["pont"] is not None:
+                latest[" ".join(r["question"].split())] = {**r, "valaszlap": os.path.basename(name)}
+    rows = sorted(latest.values(), key=lambda r: ({"HU": 0, "EN": 1}.get(r["kod"][:2], 2), r["kod"]))
+    df = pd.DataFrame(rows, columns=["kod", "question", "pont", "megjegyzes", "valaszlap", "answer", "sources"])
+    df["megjegyzes"] = [f"{k}: {m}" for k, m in zip(df["kod"], df["megjegyzes"])]
+    return df
+
+
+def merge_folder(folder):
+    """Az eval/ mappa összes valaszlap_*.md fájljának összesítése (merge_sheets)."""
+    names = sorted(f for f in os.listdir(folder) if sheet_label(f))
+    return merge_sheets({n: open(os.path.join(folder, n), encoding="utf-8").read() for n in names})
+
+
+if __name__ == "__main__":     # python -m trendfigyelo.answersheet eval  → eval/qa_pontozas.csv frissítése
+    import sys
+    folder = sys.argv[1] if len(sys.argv) > 1 else "eval"
+    merged = merge_folder(folder)
+    merged.to_csv(os.path.join(folder, "qa_pontozas.csv"), index=False)
+    print(f"{len(merged)} kérdés legutolsó értékelése → {folder}/qa_pontozas.csv")

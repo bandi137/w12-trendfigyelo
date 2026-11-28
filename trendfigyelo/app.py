@@ -17,10 +17,10 @@ from zoneinfo import ZoneInfo
 from . import report
 from .evaluate import evaluate, load_questions
 from .verify import as_list, claims_markdown, summary_counts
-from .answersheet import run_sheet, select_questions, to_markdown
-from .evalviz import eval_figure, eval_view, load_scores, overview_text, scores_figure
+from .answersheet import code_questions, merge_folder, merge_sheets, run_sheet, select_questions, sheet_label, to_markdown
+from .evalviz import eval_figure, eval_view, load_scores, overview_text, scores_figure, scores_frame
 from .data import download_dates, per_month_limit, sampling_of
-from .publish import PublishError, delete_archives, list_archive, pages_url, publish_files
+from .publish import PublishError, delete_archives, fetch_file, list_archive, list_dir, pages_url, publish_files
 from .tmap import PULL, map_coords, map_question, topic_map
 from .trends import find_topics, growth_note, name_topics, summarize_trends, topic_trends, trend_table
 
@@ -65,8 +65,8 @@ SCORES_HELP = """### A válaszok kézi pontozása
 A keresés mellett a nyelvi modell válaszait is ellenőriztük: a pontozó a választ a modellnek átadott cikkek
 absztraktjaival vetette össze, és 1–5 ponttal értékelte, mennyire pontos, teljes és a forrásokkal alátámasztott
 (5: pontos és teljes, helyes hivatkozásokkal; alacsonyabb: hiányos válasz, hibás hivatkozás, vagy a kapott cikkek
-nem elegendőek a válaszhoz). Az ábra a repóba feltöltött, kitöltött válaszlapból (`eval/qa_pontozas.md`, ha nincs:
-`eval/qa_pontozas.csv`) készül, a gombok nem változtatnak rajta. Egy sávra mutatva látszik az indoklás."""
+nem elegendőek a válaszhoz). Az ábra a repóba feltöltött, kitöltött válaszlapokból (`eval/valaszlap_*.md`) készül,
+kérdésenként a legutolsó értékeléssel; a korábbi értékeléseket a válaszlapok őrzik."""
 
 
 TIMEZONE = ZoneInfo("Europe/Budapest")   # a Colab órája UTC; a jelentés és az archívum időpontja helyi idő
@@ -142,11 +142,18 @@ def share_fallback(port, proxy=colab_proxy_url):
 
 
 def scores_from_repo(repo_dir):
-    """A kézi pontozás a repóból: eval/qa_pontozas.md; ha nincs, a legújabb kitöltött eval/valaszlap_*.md; végül a
-    táblázatos eval/qa_pontozas.csv. A hibás fájl nem állítja le a felületet: figyelmeztet, és a következőt próbálja."""
+    """A kézi pontozás a repóból: kérdésenként a legutolsó értékelés az összes kitöltött eval/valaszlap_*.md-ből
+    (answersheet.merge_folder); ha nincs ilyen, a régebbi eval/qa_pontozas.md, végül eval/qa_pontozas.csv.
+    A hibás fájl nem állítja le a felületet: figyelmeztet, és a következőt próbálja."""
     folder = os.path.join(repo_dir, "eval")
-    sheets = sorted(glob.glob(os.path.join(folder, "valaszlap_*.md")), reverse=True)
-    for path in [os.path.join(folder, "qa_pontozas.md")] + sheets + [os.path.join(folder, "qa_pontozas.csv")]:
+    if os.path.isdir(folder):
+        try:
+            merged = scores_frame(merge_folder(folder))
+            if merged is not None and len(merged):
+                return merged
+        except Exception as exc:
+            print(f"⚠ A válaszlapok nem olvashatók: {exc}")
+    for path in [os.path.join(folder, "qa_pontozas.md"), os.path.join(folder, "qa_pontozas.csv")]:
         try:
             scores = load_scores(path)
         except Exception as exc:                                  # pl. rosszul idézett CSV
@@ -290,10 +297,48 @@ class TrendApp:
         text = to_markdown(rows, dict(generated=now_local().strftime("%Y-%m-%d %H:%M"), category=m["category"],
                                       n_papers=m["n_papers"], months=m["months"], model=m["llm_model"],
                                       top_k=self.s["top_k"]), self.df)
-        out = os.path.join(self.data_dir, f"valaszlap_{now_local().strftime('%Y-%m-%d_%H%M')}.md")
+        existing = set()
+        for folder in (self.data_dir, os.path.join(self.repo_dir, "eval")):
+            if os.path.isdir(folder):
+                existing |= {sheet_label(n) for n in os.listdir(folder)}
+        out = os.path.join(self.data_dir, f"valaszlap_{archive_label(now_local(), existing)}.md")  # új fájl, nem felülírás
         with open(out, "w", encoding="utf-8") as f:
             f.write(text)
         return out, len(rows), sum(1 for r in rows if r.get("error"))
+
+    def sheet_choices(self):
+        """A Kiértékelés fül kérdéslistája az újraméréshez: [(„HU08 · kérdés … (utolsó pont: 2)”, „HU08”)], és a
+        legfeljebb 2 pontos kérdések kódjai (a „Legfeljebb 2 pontosak” gombhoz)."""
+        path = os.path.join(self.repo_dir, "eval", "kerdesek.csv")
+        if not os.path.exists(path):
+            return [], []
+        coded = code_questions(load_questions(path, known_ids=set(self.df.id)))
+        sc = self.scores()
+        last = {} if sc is None else {" ".join(q.split()): int(p) for q, p in zip(sc["kérdés"], sc["pont"])}
+        out, low = [], []
+        for q in coded:
+            p = last.get(" ".join(q["q"].split()))
+            out.append((f"{q['code']} · {textwrap.shorten(q['q'], 95, placeholder='…')}"
+                        + (f" (utolsó pont: {p})" if p is not None else " (még nincs pontozva)"), q["code"]))
+            if p is not None and p <= 2:
+                low.append(q["code"])
+        return out, low
+
+    def update_scores_on_github(self):
+        """A qa_pontozas.csv frissítése a GitHubon: a repó eval/ mappájába feltöltött összes válaszlapból kérdésenként
+        a legutolsó értékelés (a korábbiakat csak a válaszlapok őrzik). Egy commit; visszaad: commit adatai, sorok."""
+        token = self._token()
+        names = [n for n in list_dir(token, self.repo, "eval") if sheet_label(n)]
+        if not names:
+            raise PublishError("Az eval/ mappában nincs feltöltött válaszlap (valaszlap_ÉÉÉÉ-HH-NN_ÓÓPP.md).")
+        merged = merge_sheets({n: fetch_file(token, self.repo, f"eval/{n}") or "" for n in names})
+        csv = merged.to_csv(index=False)
+        res = publish_files({"eval/qa_pontozas.csv": csv}, token, self.repo,
+                            message=f"qa_pontozas.csv frissítése {len(names)} válaszlapból")
+        os.makedirs(os.path.join(self.repo_dir, "eval"), exist_ok=True)
+        with open(os.path.join(self.repo_dir, "eval", "qa_pontozas.csv"), "w", encoding="utf-8") as f:
+            f.write(csv)
+        return {**res, "rows": len(merged), "sheets": len(names)}
 
     def run_eval(self, path=None):
         path = path or os.path.join(self.repo_dir, "eval", "kerdesek.csv")
@@ -524,19 +569,30 @@ class TrendApp:
                 with gr.Accordion("Válaszlap a kézi pontozáshoz", open=False):
                     gr.Markdown("A rendszer sorban felteszi a kiválasztott tesztkérdéseket (`eval/kerdesek.csv`), és "
                                 "a kérdéseket, a válaszokat, a modellnek átadott forrásokat (arXiv-linkekkel), a várt "
-                                "cikk helyét és a hivatkozás-ellenőrzés ítéleteit **egyetlen Markdown-fájlba** írja. "
+                                "cikk helyét és a hivatkozás-ellenőrzés ítéleteit **egyetlen Markdown-fájlba** írja "
+                                "(`valaszlap_ÉÉÉÉ-HH-NN_ÓÓPP.md`; minden készítés új fájl, a korábbi nem íródik felül). "
                                 "A fájlban kérdésenként a „Pont (1–5)” és a „Megjegyzés” sort kell kitölteni, majd a "
-                                "fájlt `eval/qa_pontozas.md` néven a repóba feltölteni: a lenti pontozás-ábra ebből "
-                                "készül. A kérdések nyelvenként egyenletesen oszlanak el a fájlban; ha a szám "
-                                "legalább annyi, ahány kérdés van, mind. Kérdésenként kb. 10–20 másodperc.")
+                                "fájlt **saját nevén** a repó `eval/` mappájába feltölteni. A lenti ábra és a "
+                                "`qa_pontozas.csv` kérdésenként a **legutolsó** értékelést mutatja; a korábbiakat a "
+                                "válaszlapok őrzik. Kérdésenként kb. 10–20 másodperc.\n\n"
+                                "**Melyik kérdések?** Vagy jelöld ki egyenként a lenti listában (pl. újraméréshez), vagy "
+                                "ha a listában nincs kijelölés, nyelvenként a megadott számú kérdés, a fájlban "
+                                "egyenletesen elosztva.")
                     with gr.Row():
                         n_hu = gr.Number(value=6, precision=0, minimum=0, label="Magyar kérdések száma")
                         n_en = gr.Number(value=6, precision=0, minimum=0, label="Angol kérdések száma")
                         sheet_check = gr.Checkbox(value=bool(getattr(self.rag, "verify", True)),
                                                   label="Hivatkozások tartalmi ellenőrzése")
-                    sheet_codes = gr.Textbox(label="Csak ezek a kérdések (nem kötelező)", placeholder="pl. HU08, EN05",
-                                             info="Ha megadod, a fenti számok helyett csak ezek a kérdéskódok kerülnek "
-                                                  "a válaszlapra (pl. egy javítás utáni újrapontozáshoz).")
+                    q_choices, q_low = self.sheet_choices()
+                    sheet_codes = gr.CheckboxGroup(choices=q_choices, value=[], elem_classes=["lista"],
+                                                   label="Kérdések egyenként (újraméréshez)",
+                                                   info="A kijelöltek kerülnek a válaszlapra, a fenti számok helyett. "
+                                                        "Zárójelben a legutolsó pont a feltöltött válaszlapokból.")
+                    with gr.Row():
+                        low_btn = gr.Button(f"Legfeljebb 2 pontosak ({len(q_low)})", size="sm", scale=0, min_width=200)
+                        clear_btn = gr.Button("Egyik sem", size="sm", scale=0, min_width=110)
+                    low_btn.click(lambda: self.sheet_choices()[1], None, sheet_codes)
+                    clear_btn.click(lambda: [], None, sheet_codes)
                     sheet_btn = gr.Button("Válaszlap készítése", variant="primary")
                     sheet_file = gr.File(label="Válaszlap (Markdown)")
                     sheet_status = gr.Markdown()
@@ -545,15 +601,31 @@ class TrendApp:
                         path, n, bad = self.answer_sheet(
                             int(h or 0), int(e or 0), bool(c),
                             progress=lambda i, total, code: progress((i - 1) / total, desc=f"{code} ({i}/{total})"),
-                            codes=codes)
+                            codes=", ".join(codes or []))
                         note = f" ⚠ {bad} kérdés nem futott le (a fájlban jelölve)." if bad else ""
                         return path, f"✅ {n} kérdés kész. A fájl a Drive-on is megvan: `{os.path.basename(path)}`.{note}"
                     busy([sheet_btn.click], sheet_btn, do_sheet, [n_hu, n_en, sheet_check, sheet_codes], [sheet_file, sheet_status],
                          sheet_status, "A kérdések feltevése sorban (kérdésenként kb. 10–20 másodperc).")
+                    gr.Markdown("**A pontozás összesítése.** A kitöltött válaszlapok GitHubra töltése után ez a gomb "
+                                "frissíti az `eval/qa_pontozas.csv`-t: kérdésenként a legutolsó értékelés az összes "
+                                "feltöltött válaszlapból (egy commit; `GITHUB_TOKEN` kell hozzá).")
+                    merge_btn = gr.Button("qa_pontozas.csv frissítése a GitHubon", size="sm")
+                    merge_status = gr.Markdown()
                 scores = self.scores()
-                if scores is not None and len(scores):
-                    gr.Markdown(SCORES_HELP)
-                    gr.Plot(value=scores_figure(scores, title=False), show_label=False)
+                gr.Markdown(SCORES_HELP)
+                scores_plot = gr.Plot(value=scores_figure(scores, title=False) if scores is not None and len(scores)
+                                      else None, show_label=False)
+
+                def do_merge():
+                    r = self.update_scores_on_github()
+                    sc = self.scores()
+                    c, _ = self.sheet_choices()
+                    return (f"✅ {r['rows']} kérdés legutolsó értékelése {r['sheets']} válaszlapból · commit: "
+                            f"[{r['sha'][:7]}]({r['commit_url']})",
+                            scores_figure(sc, title=False) if sc is not None and len(sc) else None,
+                            gr.update(choices=c))
+                busy([merge_btn.click], merge_btn, do_merge, None, [merge_status, scores_plot, sheet_codes],
+                     merge_status, "A válaszlapok letöltése a GitHubról és a pontozás összesítése.")
 
             with gr.Tab("Közzététel") as pub_tab:
                 gr.Markdown(f"A jelentés (trendek, tématérkép, összefoglaló, a kiválasztott kérdések és válaszok, "
