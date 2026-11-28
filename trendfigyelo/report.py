@@ -431,7 +431,7 @@ code {{ font-size:.9em; }}
 <main>{"".join(sections)}</main>
 <footer>
   Készült: {e(generated)} · Vektorizálás: {e(meta.get("emb_model", ""))} · Nyelvi modell: {e(meta.get("llm_model", ""))}
-  · Kódverzió: {e(meta.get("code_version", ""))}<br>
+  · Kódverzió: {e(meta.get("code_version", ""))}{(" · Adat: " + e(meta["data_checksum"])) if meta.get("data_checksum") else ""}<br>
   {e(meta.get("authors", ""))} · <a href="{e(meta.get("repo_url", ""))}">Forráskód</a> · W12 – Kutatási trendfigyelő RAG-gal
 </footer>
 </body></html>"""

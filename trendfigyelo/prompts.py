@@ -1,7 +1,12 @@
 """Az összes prompt egy helyen – a dokumentációba innen idézhetők."""
 
+# Az azonosító mintája szándékosan nem valódi azonosító: a korábbi „pl. [2501.01234]” mintát a modell több válaszban
+# szó szerint átvette, így a helyes tartalmú állítások egy nem kapott (valójában egy csillagászati) cikkre mutattak
+# (a november 26-i válaszlap 60 válaszából ötben).
 RAG_PROMPT = """Kutatási asszisztens vagy. Kizárólag az alábbi arXiv-cikkek alapján válaszolj.
-Minden állítás után tedd zárójelbe a forrás azonosítóját, pl. [2501.01234].
+Minden állítás után szögletes zárójelben add meg annak a cikknek az azonosítóját, amelyikből az állítás
+származik, pontosan úgy, ahogy a CIKKEK listában szerepel (például: [ÉÉHH.SSSSS] alakban). Csak a listában
+szereplő azonosítót használd.
 Ha a cikkekből nem derül ki a válasz, mondd meg őszintén. Legfeljebb 200 szóban válaszolj.
 
 CIKKEK:
@@ -40,10 +45,20 @@ Csak JSON-t adj vissza, ebben a formában: {{"<téma száma>": {{"nev": "...", "
 TÉMÁK:
 {topics}"""
 
-SUMMARY_PROMPT = """Az alábbi témák a(z) {cat} arXiv-kategóriában az utóbbi hónapokban a leggyorsabban növekvők
-(zárójelben a növekedés: az utolsó 3 hónap átlagos részaránya osztva az első 3 hónapéval, mindkettőhöz
-0,5 százalékpontot adva, ezért kisebb az egyszerű hányadosnál).
-Írj 4-5 mondatos, közérthető magyar összefoglalót arról, merre tart a terület. Hivatkozz a témák nevére.
+# Szigorítva (2026. november 28.): a korábbi összefoglalók okot és minőséget is állítottak („a technológia olcsóbbá
+# és okosabbá válik”, „a kutatók felerősítették…”), holott a mérés csak témaarányok változását mutatja (5.8).
+SUMMARY_PROMPT = """Az alábbi témák a(z) {cat} arXiv-kategória letöltött cikkei között az utóbbi hónapokban a
+leggyorsabban növekvők (zárójelben a növekedés: az utolsó 3 hónap átlagos részaránya osztva az első 3 hónapéval,
+mindkettőhöz 0,5 százalékpontot adva, ezért kisebb az egyszerű hányadosnál).
+Írj 4-5 mondatos, közérthető magyar összefoglalót arról, mely témák részaránya nőtt. Hivatkozz a témák nevére.
+
+Szabályok:
+- Csak azt írd le, amit a számok mutatnak: melyik téma részaránya nőtt, és nagyjából hányszorosára.
+- Ne állíts okot vagy szándékot (pl. „azért, mert”, „a kutatók felerősítették”), és ne minősíts
+  („olcsóbb”, „okosabb”, „robbanásszerű”, „forradalmi”).
+- A témanevek gépi címkék: ha egy téma leírása nagyon általános, ne építs rá messzemenő következtetést.
+- Egy mondatban jelezd, hogy a számok a letöltött cikkek témaarányairól szólnak, nem a kutatások minőségéről
+  vagy hatásáról.
 
 {topics}"""
 

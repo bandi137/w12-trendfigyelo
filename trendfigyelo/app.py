@@ -3,6 +3,10 @@
 A notebook 7. szakasza indítja:  app = tf.TrendApp(...); app.launch()
 """
 import functools
+import hashlib
+import json
+import glob
+import inspect
 import os
 import re
 import subprocess
@@ -80,6 +84,77 @@ def archive_label(when, existing=()):
     while out in existing:
         out, n = f"{label}-{n}", n + 1
     return out
+
+
+# A hosszú feliratú jelölőnégyzet-listák (Közzététel fül) soronként egy elemmel, elválasztó vonallal – egymás mellé
+# ömlesztve olvashatatlanok voltak (Szilvia november 25-i megállapítása).
+UI_CSS = """
+.lista .wrap { display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 0 !important; }
+.lista .wrap > label { width: 100% !important; margin: 0 !important; padding: 6px 8px !important; border-radius: 0 !important;
+  border-bottom: 1px solid var(--border-color-primary) !important; }
+"""
+
+
+def blocks_takes_css():
+    """A Gradio 5 a gr.Blocks(css=…)-t, a Gradio 6 a launch(css=…)-t várja."""
+    import gradio as gr
+    return "css" in inspect.signature(gr.Blocks.__init__).parameters
+
+
+def data_checksum(data_dir, names=("papers.csv", "embeddings.npy")):
+    """Az adat ellenőrzőösszege (SHA-256 első 12 jegye fájlonként): két jelentés csak akkor készült ugyanabból az
+    adatból, ha ez egyezik."""
+    parts = []
+    for name in names:
+        path = os.path.join(data_dir, name)
+        if os.path.exists(path):
+            h = hashlib.sha256()
+            with open(path, "rb") as f:
+                for chunk in iter(lambda: f.read(1 << 20), b""):
+                    h.update(chunk)
+            parts.append(f"{name}: {h.hexdigest()[:12]}")
+    return " · ".join(parts)
+
+
+def colab_proxy_url(port):
+    """A Colab saját továbbítója a futó helyi szerverhez (csak a Colabba bejelentkezett felhasználónak működik,
+    másnak nem adható tovább); None, ha nem Colabban futunk."""
+    try:
+        from google.colab.output import eval_js
+        return eval_js(f"google.colab.kernel.proxyPort({int(port)})")
+    except Exception:
+        return None
+
+
+def share_fallback(port, proxy=colab_proxy_url):
+    """Ha a nyilvános gradio.live link nem jött létre (a Gradio megosztó szervere nem érhető el), a felület ettől
+    még fut: kiírja, mi történt, és Colabban a saját böngészőben megnyitható linket ad."""
+    url = proxy(port)
+    msg = ("⚠ A nyilvános gradio.live link most nem jött létre: a Gradio megosztó szervere nem érhető el "
+           "(állapota: https://status.gradio.app). A felület ettől még fut.")
+    if url:
+        msg += (f"\n  Saját böngészőben, a Colabba bejelentkezve megnyitható: {url}\n"
+                "  (Ez a link másnak nem adható tovább. Nyilvános linkhez néhány perc múlva futtasd újra a cellát.)")
+    else:
+        msg += " Néhány perc múlva futtasd újra a cellát."
+    print(msg)
+    return url
+
+
+def scores_from_repo(repo_dir):
+    """A kézi pontozás a repóból: eval/qa_pontozas.md; ha nincs, a legújabb kitöltött eval/valaszlap_*.md; végül a
+    táblázatos eval/qa_pontozas.csv. A hibás fájl nem állítja le a felületet: figyelmeztet, és a következőt próbálja."""
+    folder = os.path.join(repo_dir, "eval")
+    sheets = sorted(glob.glob(os.path.join(folder, "valaszlap_*.md")), reverse=True)
+    for path in [os.path.join(folder, "qa_pontozas.md")] + sheets + [os.path.join(folder, "qa_pontozas.csv")]:
+        try:
+            scores = load_scores(path)
+        except Exception as exc:                                  # pl. rosszul idézett CSV
+            print(f"⚠ A pontozás nem olvasható ({os.path.basename(path)}): {exc}")
+            continue
+        if scores is not None and len(scores):
+            return scores
+    return None
 
 
 class TrendApp:
@@ -201,14 +276,13 @@ class TrendApp:
     def scores(self):
         """A kézzel pontozott válaszok a repóból: a kitöltött válaszlap (eval/qa_pontozas.md), ha van benne pont,
         különben a régebbi táblázat (eval/qa_pontozas.csv)."""
-        md = load_scores(os.path.join(self.repo_dir, "eval", "qa_pontozas.md"))
-        return md if md is not None else load_scores(os.path.join(self.repo_dir, "eval", "qa_pontozas.csv"))
+        return scores_from_repo(self.repo_dir)
 
-    def answer_sheet(self, n_hu=6, n_en=6, verify=True, progress=None):
+    def answer_sheet(self, n_hu=6, n_en=6, verify=True, progress=None, codes=None):
         """Válaszlap a kézi pontozáshoz: a kiválasztott tesztkérdések sorban, a válaszok, források és ítéletek
         egy Markdown-fájlban a Drive-on (valaszlap_<időpont>.md). Visszaad: a fájl útvonala és a kérdések száma."""
         path = os.path.join(self.repo_dir, "eval", "kerdesek.csv")
-        items = select_questions(load_questions(path, known_ids=set(self.df.id)), n_hu, n_en)
+        items = select_questions(load_questions(path, known_ids=set(self.df.id)), n_hu, n_en, codes)
         if not items:
             raise ValueError("Nincs kiválasztott tesztkérdés (eval/kerdesek.csv, vagy 0 kérdés nyelvenként).")
         rows = run_sheet(self.rag, items, k=self.s["top_k"], verify=verify, progress=progress)
@@ -240,8 +314,24 @@ class TrendApp:
                     months=f"{self.df.month.min()} – {self.df.month.max()}",
                     downloaded=download_dates(self.data_dir, sorted(self.df.month.unique())), emb_model=self.s["emb_model"],
                     llm_model=self.s["llm_model"], code_version=git_version(self.repo_dir),
+                    data_checksum=data_checksum(self.data_dir),
                     generated=now_local().strftime("%Y-%m-%d %H:%M"), authors=AUTHORS,
                     repo_url=f"https://github.com/{self.repo}")
+
+    def run_record(self, label=""):
+        """A futás rekordja (docs/futas.json és az archív példány mellé): kódverzió, modellek, beállítások, az adat
+        ellenőrzőösszege, a közzétett kérdések és a kiértékelés összesítése – hogy egy jelentés utólag azonosítható
+        legyen."""
+        m = self.meta()
+        rec = {"kozzetetel": label, **{k: m[k] for k in ("generated", "category", "n_papers", "months", "downloaded",
+                                                          "sampling", "per_month", "emb_model", "emb_dim", "llm_model",
+                                                          "code_version", "data_checksum")},
+               "beallitasok": {k: self.s.get(k) for k in ("n_topics", "n_show", "top_k")},
+               "kerdesek": [e["question"] for e in self.selected_log()]}
+        if self.eval_df is not None:
+            rec["kiertekeles"] = {"kerdesek": int(len(self.eval_df)),
+                                  **{k: float(v) for k, v in (self.eval_summary or {}).items()}}
+        return rec
 
     def build_html(self, archive=None, archive_prefix="archiv/"):
         if self.trends is None:
@@ -280,8 +370,10 @@ class TrendApp:
         existing = set(list_archive(token, self.repo))
         label = archive_label(now_local(), existing)
         archive = sorted(existing | {label})
+        record = json.dumps(self.run_record(label), ensure_ascii=False, indent=2)
         files = {"docs/index.html": self.build_html(archive, "archiv/"),
                  f"docs/archiv/{label}.html": self.build_html(archive, ""),
+                 "docs/futas.json": record, f"docs/archiv/{label}.json": record,
                  "docs/.nojekyll": ""}
         res = publish_files(files, token, self.repo, message=f"Jelentés közzététele: {label} ({self.s['category']})")
         with open(os.path.join(self.data_dir, f"jelentes_{label}.html"), "w", encoding="utf-8") as f:
@@ -323,7 +415,7 @@ class TrendApp:
         months = sorted(self.df.month.unique())
         view_cols = ["név", "leírás", "kulcsszavak", "cikkek", "növekedés"]
 
-        with gr.Blocks(title="Kutatási trendfigyelő") as ui:
+        with gr.Blocks(title="Kutatási trendfigyelő", **({"css": UI_CSS} if blocks_takes_css() else {})) as ui:
             gr.Markdown(f"# Kutatási trendfigyelő – arXiv {self.s['category']}\n"
                         f"{len(self.df)} cikk, {months[0]} – {months[-1]} · nyelvi modell: `{self.s['llm_model']}`")
             with gr.Tab("Kérdezz"):
@@ -442,17 +534,21 @@ class TrendApp:
                         n_en = gr.Number(value=6, precision=0, minimum=0, label="Angol kérdések száma")
                         sheet_check = gr.Checkbox(value=bool(getattr(self.rag, "verify", True)),
                                                   label="Hivatkozások tartalmi ellenőrzése")
+                    sheet_codes = gr.Textbox(label="Csak ezek a kérdések (nem kötelező)", placeholder="pl. HU08, EN05",
+                                             info="Ha megadod, a fenti számok helyett csak ezek a kérdéskódok kerülnek "
+                                                  "a válaszlapra (pl. egy javítás utáni újrapontozáshoz).")
                     sheet_btn = gr.Button("Válaszlap készítése", variant="primary")
                     sheet_file = gr.File(label="Válaszlap (Markdown)")
                     sheet_status = gr.Markdown()
 
-                    def do_sheet(h, e, c, progress=gr.Progress()):
+                    def do_sheet(h, e, c, codes, progress=gr.Progress()):
                         path, n, bad = self.answer_sheet(
                             int(h or 0), int(e or 0), bool(c),
-                            progress=lambda i, total, code: progress((i - 1) / total, desc=f"{code} ({i}/{total})"))
+                            progress=lambda i, total, code: progress((i - 1) / total, desc=f"{code} ({i}/{total})"),
+                            codes=codes)
                         note = f" ⚠ {bad} kérdés nem futott le (a fájlban jelölve)." if bad else ""
                         return path, f"✅ {n} kérdés kész. A fájl a Drive-on is megvan: `{os.path.basename(path)}`.{note}"
-                    busy([sheet_btn.click], sheet_btn, do_sheet, [n_hu, n_en, sheet_check], [sheet_file, sheet_status],
+                    busy([sheet_btn.click], sheet_btn, do_sheet, [n_hu, n_en, sheet_check, sheet_codes], [sheet_file, sheet_status],
                          sheet_status, "A kérdések feltevése sorban (kérdésenként kb. 10–20 másodperc).")
                 scores = self.scores()
                 if scores is not None and len(scores):
@@ -467,6 +563,7 @@ class TrendApp:
                             f"így az aznapi újabb közzététel nem írja felül a korábbit.")
                 choices, chosen = self.qa_choices()
                 qa_pick = gr.CheckboxGroup(choices=choices, value=chosen, label="Közzéteendő kérdések és válaszok",
+                                           elem_classes=["lista"],
                                            info="A jelentésbe és a tématérképére csak a kijelöltek kerülnek. Zárójelben: "
                                                 "honnan jött a kérdés, és a hivatkozás-ellenőrzés eredménye "
                                                 "(✅ alátámasztott, ⚠️ részben, ❌ nem alátámasztott állítások száma).")
@@ -508,7 +605,8 @@ class TrendApp:
                                 "commitban). A jelentések tartalma egyébként nem változik. A repó nyilvános, ezért a "
                                 "törölt fájl a git-előzményekben továbbra is megtalálható.")
                     list_btn = gr.Button("Archívum listázása", size="sm", scale=0, min_width=180)
-                    arch_pick = gr.CheckboxGroup(choices=[], label="Archív jelentések (újabb elöl)")
+                    arch_pick = gr.CheckboxGroup(choices=[], label="Archív jelentések (újabb elöl)",
+                                                 elem_classes=["lista"])
                     confirm = gr.Checkbox(value=False, label="Értem: a kijelölt jelentések lekerülnek a weboldalról.")
                     del_btn = gr.Button("Kijelöltek törlése", variant="stop")
                     del_status = gr.Markdown()
@@ -550,4 +648,9 @@ class TrendApp:
             raise RuntimeError("A nyilvános felület jelszó nélkül nem indul el. Adj meg egy UI_PASSWORD titkot a "
                                "Colab 🔑 Secrets fülön (és engedélyezd a notebooknak), majd futtasd újra ezt a cellát.")
         self.ui = self.build_ui()
-        return self.ui.launch(share=share, **kwargs)
+        if not blocks_takes_css():                                 # Gradio 6: a CSS a launch() paramétere
+            kwargs.setdefault("css", UI_CSS)
+        result = self.ui.launch(share=share, **kwargs)
+        if share and not getattr(self.ui, "share_url", None):
+            share_fallback(getattr(self.ui, "server_port", None) or 7860)
+        return result

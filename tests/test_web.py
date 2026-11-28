@@ -77,10 +77,15 @@ def test_app_publish_sends_index_archive_and_nojekyll(app, monkeypatch):
     app.token_fn = lambda: "tok"
     res = app.publish()
     paths = sorted(sent["files"])
-    assert paths[0] == "docs/.nojekyll" and paths[1].startswith("docs/archiv/20") and paths[2] == "docs/index.html"
+    assert paths[0] == "docs/.nojekyll" and paths[-2:] == ["docs/futas.json", "docs/index.html"]
+    assert [p.rsplit(".", 1)[1] for p in paths[1:3]] == ["html", "json"] and paths[1].startswith("docs/archiv/20")
     assert 'href="archiv/2026-11-01.html"' in sent["files"]["docs/index.html"]
     assert res["pages_url"] == "https://bandi137.github.io/w12-trendfigyelo/"
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}_\d{4}", res["label"]) and f"docs/archiv/{res['label']}.html" in sent["files"]
+    rec = json.loads(sent["files"]["docs/futas.json"])
+    assert sent["files"][f"docs/archiv/{res['label']}.json"] == sent["files"]["docs/futas.json"]
+    assert rec["kozzetetel"] == res["label"] and rec["n_papers"] == len(app.df) and "llm_model" in rec
+    assert set(rec["beallitasok"]) == {"n_topics", "n_show", "top_k"} and isinstance(rec["kerdesek"], list)
     assert f"{res['label'][:10]} {res['label'][11:13]}:{res['label'][13:]}" in sent["files"]["docs/index.html"]
 
 
@@ -170,7 +175,7 @@ def test_delete_archives_one_commit_files_and_links():
             if url.endswith("/contents/docs/archiv"):
                 self.calls.append(("GET", url))
                 return self._r(200, [{"name": "2026-11-12.html"}, {"name": "2026-11-24.html"},
-                                     {"name": "2026-11-25_1712.html"}])
+                                     {"name": "2026-11-24.json"}, {"name": "2026-11-25_1712.html"}])
             path = url.split("/contents/")[-1] if "/contents/" in url else None
             if path in self.pages:
                 self.calls.append(("GET", url))
@@ -183,7 +188,7 @@ def test_delete_archives_one_commit_files_and_links():
     assert res["updated"] == ["docs/archiv/2026-11-25_1712.html", "docs/index.html"]  # a 11-12-esben nem volt link
     tree = next(c[2]["tree"] for c in gh.calls if c[0] == "POST" and c[1].endswith("/trees"))
     deleted = [t["path"] for t in tree if "sha" in t and t["sha"] is None]
-    assert deleted == ["docs/archiv/2026-11-24.html"]
+    assert deleted == ["docs/archiv/2026-11-24.html", "docs/archiv/2026-11-24.json"]   # a futásrekord is
     index = next(t["content"] for t in tree if t["path"] == "docs/index.html")
     assert "2026-11-24" not in index and "archiv/2026-11-12.html" in index and "ű" in index   # ékezet épen marad
     assert sum(1 for c in gh.calls if c[0] == "PATCH") == 1                                   # egy commit
@@ -519,6 +524,9 @@ def test_select_questions_codes_and_spread():
     assert [q["code"] for q in picked] == ["HU03", "HU08", "HU13", "HU18", "HU23", "HU28",
                                            "EN03", "EN08", "EN13", "EN18", "EN23", "EN28"]   # egyenletesen
     assert len(select_questions(qs, 99, 0)) == 30 and select_questions(qs, 0, 0) == []
+    assert [q["code"] for q in select_questions(qs, 6, 6, codes="en05, HU08;HU25")] == ["HU08", "HU25", "EN05"]
+    with pytest.raises(ValueError, match="Ismeretlen kérdéskód: HU99"):
+        select_questions(qs, codes="HU99")
 
 
 def test_answer_sheet_roundtrip(app):
@@ -568,3 +576,56 @@ def test_answer_sheet_continues_after_error(app, monkeypatch):
     monkeypatch.setattr(app.rag, "ask", flaky)
     rows = run_sheet(app.rag, select_questions(qs, 5, 5))
     assert "429 kvóta" in rows[0]["error"] and rows[1]["answer"] and not rows[1]["error"]
+
+
+def test_scores_from_repo_prefers_sheet_and_survives_bad_csv(tmp_path):
+    from trendfigyelo.app import scores_from_repo
+    ev = tmp_path / "eval"
+    ev.mkdir()
+    (ev / "qa_pontozas.csv").write_text('question,pont,megjegyzes\n"Mi az?",4,HU01: egy, kettő, három\n'
+                                       '"Rossz sor",3,"x",y,z,w\n', encoding="utf-8")
+    assert scores_from_repo(str(tmp_path)) is None                  # a hibás CSV nem dob kivételt
+    sheet = ("# Válaszlap\n\n---\n\n## HU01 · Mi az?\n\n**Pont (1–5):** 4\n\n**Megjegyzés:** Jó.\n\n---\n\n"
+             "## EN01 · What is it?\n\n**Pont (1–5):** 2\n\n**Megjegyzés:** Rossz hivatkozás.\n")
+    (ev / "valaszlap_2026-11-28_1246.md").write_text(sheet, encoding="utf-8")
+    (ev / "valaszlap_2026-11-20_0900.md").write_text("# régi, kitöltetlen\n", encoding="utf-8")
+    sc = scores_from_repo(str(tmp_path))
+    assert sc["kód"].tolist() == ["HU01", "EN01"] and sc.pont.tolist() == [4, 2]   # a legújabb kitöltött válaszlap
+    (ev / "qa_pontozas.md").write_text(sheet.replace("**Pont (1–5):** 2", "**Pont (1–5):** 5"), encoding="utf-8")
+    assert scores_from_repo(str(tmp_path)).pont.tolist() == [4, 5]                  # a qa_pontozas.md elsőbbséget kap
+
+
+def test_rag_prompt_has_no_real_looking_example_id():
+    import re as _re
+    first = tf.prompts.RAG_PROMPT.split("CIKKEK:")[0]
+    assert not _re.search(r"\d{4}\.\d{4,5}", first)                 # a modell ne másolhasson valódinak látszó mintát
+
+
+def test_map_menu_opens_upwards_when_narrow():
+    assert "'up' : 'down'" in tf.tmap.MAP_SCRIPT
+
+
+def test_share_fallback_message(capsys):
+    from trendfigyelo.app import share_fallback
+    url = share_fallback(7860, proxy=lambda port: f"https://proxy.example/{port}/")
+    out = capsys.readouterr().out
+    assert url == "https://proxy.example/7860/" and "gradio.live link most nem jött létre" in out
+    assert "https://proxy.example/7860/" in out and "másnak nem adható tovább" in out
+    assert share_fallback(7860, proxy=lambda port: None) is None
+    assert "futtasd újra a cellát" in capsys.readouterr().out
+
+
+def test_data_checksum(tmp_path):
+    from trendfigyelo.app import data_checksum
+    assert data_checksum(str(tmp_path)) == ""
+    (tmp_path / "papers.csv").write_text("id\n1\n", encoding="utf-8")
+    one = data_checksum(str(tmp_path))
+    assert one.startswith("papers.csv: ") and len(one.split(": ")[1]) == 12
+    (tmp_path / "papers.csv").write_text("id\n2\n", encoding="utf-8")
+    assert data_checksum(str(tmp_path)) != one
+
+
+def test_summary_prompt_forbids_causal_claims():
+    p = tf.prompts.SUMMARY_PROMPT
+    assert "Ne állíts okot" in p and "{topics}" in p and "{cat}" in p
+    p.format(cat="cs.CL", topics="- x")                                      # formázható (nincs hibás kapcsos zárójel)

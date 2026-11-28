@@ -61,10 +61,17 @@ def code_questions(questions):
     return out
 
 
-def select_questions(questions, n_hu=6, n_en=6):
+def select_questions(questions, n_hu=6, n_en=6, codes=None):
     """Nyelvenként n kérdés, a fájlban egyenletesen elosztva (a régi és az új kérdések közül is); ha n legalább
-    annyi, ahány kérdés van, mind. Visszaad: kódolt kérdések a fájlbeli sorrendben."""
+    annyi, ahány kérdés van, mind. codes (pl. "HU08, EN05"): csak ezek a kérdések (pl. egy javítás után újra).
+    Visszaad: kódolt kérdések a fájlbeli sorrendben."""
     coded = code_questions(questions)
+    wanted = [c.strip().upper() for c in re.split(r"[,;\s]+", codes or "") if c.strip()]
+    if wanted:
+        unknown = [c for c in wanted if c not in {q["code"] for q in coded}]
+        if unknown:
+            raise ValueError(f"Ismeretlen kérdéskód: {', '.join(unknown)} (a kódok: HU01…, EN01…).")
+        return [q for q in coded if q["code"] in wanted]
     picked = []
     for lang, n in (("hu", n_hu), ("en", n_en)):
         group = [q for q in coded if q["lang"] == lang]

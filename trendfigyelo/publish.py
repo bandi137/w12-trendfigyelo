@@ -35,14 +35,18 @@ def _check(resp, what):
     return resp.json() if resp.content else {}
 
 
-def list_archive(token, repo, branch="main", folder="docs", session=None):
-    """A már közzétett archív jelentések dátumcímkéi (docs/archiv/*.html)."""
+def archive_files(token, repo, branch="main", folder="docs", session=None):
+    """Az archívummappa összes fájlneve (jelentések és futásrekordok)."""
     s = _session(token, session)
     r = s.get(f"{API}/repos/{repo}/contents/{folder}/archiv", params={"ref": branch}, timeout=30)
     if r.status_code == 404:
         return []
-    items = _check(r, "Az archívum listázása")
-    return sorted(i["name"][:-5] for i in items if i.get("name", "").endswith(".html"))
+    return [i.get("name", "") for i in _check(r, "Az archívum listázása")]
+
+
+def list_archive(token, repo, branch="main", folder="docs", session=None):
+    """A már közzétett archív jelentések címkéi (docs/archiv/*.html)."""
+    return sorted(n[:-5] for n in archive_files(token, repo, branch, folder, session) if n.endswith(".html"))
 
 
 def publish_files(files, token, repo, branch="main", message="Jelentés frissítése", session=None, retries=1,
@@ -98,7 +102,8 @@ def delete_archives(labels, token, repo, branch="main", folder="docs", session=N
     """Archív jelentések törlése egyetlen commitban: a docs/archiv/<címke>.html fájlok törlése, és a kezdőoldal,
     valamint a megmaradó archív oldalak archívumlistájából a rájuk mutató linkek eltávolítása (halott link ne
     maradjon). A jelentések tartalmát nem számolja újra. Visszaadja a commit adatait és a törölt címkéket."""
-    existing = set(list_archive(token, repo, branch, folder, session))
+    names = set(archive_files(token, repo, branch, folder, session))
+    existing = {n[:-5] for n in names if n.endswith(".html")}
     labels = sorted(set(labels) & existing)
     if not labels:
         raise PublishError("Nincs törölhető archív jelentés a kijelöltek között (lehet, hogy közben már törölték).")
@@ -113,5 +118,6 @@ def delete_archives(labels, token, repo, branch="main", folder="docs", session=N
             files[path] = new
     res = publish_files(files, token, repo, branch, session=session,
                         message=f"Archív jelentések törlése: {', '.join(labels)}",
-                        delete=[f"{folder}/archiv/{a}.html" for a in labels])
+                        delete=[f"{folder}/archiv/{a}.html" for a in labels]
+                        + [f"{folder}/archiv/{a}.json" for a in labels if f"{a}.json" in names])
     return {**res, "deleted": labels, "updated": sorted(files)}

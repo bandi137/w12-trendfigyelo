@@ -512,6 +512,7 @@ gd.on('plotly_click', function (ev) {
         upd['margin.b'] = mb;
         var plotH = upd.height - (gd.layout.margin.t || 100) - mb;
         upd['updatemenus[' + k + '].y'] = n ? -(mb - 40) / plotH : 1;
+        upd['updatemenus[' + k + '].direction'] = n ? 'up' : 'down';   // alul: felfelé nyíljon, ne lógjon ki
         upd['updatemenus[' + k + '].bgcolor'] = d ? 'rgba(24,26,31,0.92)' : 'rgba(255,255,255,0.88)';
         upd['updatemenus[' + k + '].font.color'] = d ? '#e6e9ed' : '#1d2127';
         upd['updatemenus[' + k + '].bordercolor'] = d ? '#5a616b' : '#c8ccd2';
