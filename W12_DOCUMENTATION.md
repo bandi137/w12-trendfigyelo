@@ -138,7 +138,7 @@ A simítás célja, hogy az eleinte 0 részarányú témák ne kapjanak végtele
 
 ### 4.6. Kiértékelés
 
-A végleges mérés a közös, 25 625 cikkes állományon (4.4) 60 tesztkérdéssel készült: 30 magyar és 30 angol kérdés, mindegyikhez előre kijelölt várt cikkel. A kérdéseket és a várt cikkeket Szilvia állította össze; a várt cikkeket a cikklistából választotta, nem a rendszer keresőjével, hogy a mérés ne igazolja önmagát. Két dolgot mértünk külön: a keresést (megtalálja-e a rendszer a várt cikket) és a válaszokat (kézi pontozás). Az első leadás 20 kérdéses mérése a pont végén, összevetésként szerepel.
+A végleges mérés a közös, 25 625 cikkes állományon (4.4) 60 tesztkérdéssel készült: 30 magyar és 30 angol kérdés, mindegyikhez előre kijelölt várt cikkel. A kérdéssor az első leadás 20 kérdésének átfogalmazott változatát és 40 új kérdést tartalmaz ([eval/kerdesek.csv](eval/kerdesek.csv)). Két dolgot mértünk külön: a keresést (megtalálja-e a rendszer a várt cikket) és a válaszokat (kézi pontozás). Az első leadás 20 kérdéses mérése a pont végén, összevetésként szerepel.
 
 **A keresés.** A hit@k azt méri, hogy a várt cikk szerepel-e az első k találatban; a nyelvi modell alapbeállításban az első 5-öt kapja meg.
 
