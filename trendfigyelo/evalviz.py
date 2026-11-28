@@ -144,7 +144,56 @@ def load_scores(path):
     return out.dropna(subset=["pont"]).reset_index(drop=True)
 
 
-def scores_figure(scores, title=True):
+# A pontok színe: eltérő skála a két „rossz” (meleg) és a két „jó” (kék) pontra, a 3 semleges szürke.
+SCORE_COLORS = {1: "#c2410c", 2: "#f0a26c", 3: "#d6d4cd", 4: "#86b6ef", 5: "#1c5cab"}
+SCORE_INK = {1: "#fff", 2: "#1d2127", 3: "#1d2127", 4: "#1d2127", 5: "#fff"}
+DETAIL_MAX = 20   # ennyi válaszig válaszonkénti sávok, fölötte a pontok eloszlása nyelvenként
+
+
+def scores_figure(scores, title=True, detail_max=DETAIL_MAX):
+    """A kézi pontozás ábrája. Legfeljebb detail_max válasznál válaszonként egy sáv (a sávra mutatva az indoklás);
+    több válasznál a pontok eloszlása nyelvenként és összesen (100%-os sávok, a szám a válaszok száma)."""
+    if len(scores) > detail_max:
+        return _scores_distribution(scores, title)
+    return _scores_bars(scores, title)
+
+
+def _scores_distribution(scores, title=True):
+    import plotly.graph_objects as go
+
+    s = scores.copy()
+    groups = [(f"{LANG_NAMES.get(l, l)} ({int((s.nyelv_kod == l).sum())})", s[s.nyelv_kod == l])
+              for l in ("hu", "en") if (s.nyelv_kod == l).any()]
+    if len(groups) > 1:
+        groups.append((f"Összesen ({len(s)})", s))
+    labels = [f"{name}<br><span style='font-size:10px'>átlag <b>{g.pont.mean():.2f}</b></span>".replace(".", ",")
+              for name, g in groups]
+    fig = go.Figure()
+    for p in (5, 4, 3, 2, 1):
+        counts = [int((g.pont == p).sum()) for _, g in groups]
+        share = [100 * c / len(g) for c, (_, g) in zip(counts, groups)]
+        codes = [", ".join(c for c in g.loc[g.pont == p, "kód"] if c) for _, g in groups]
+        fig.add_trace(go.Bar(
+            y=labels, x=share, orientation="h", name=f"{p} pont", marker=dict(color=SCORE_COLORS[p], line=dict(width=0)),
+            text=[str(c) if c else "" for c in counts], textposition="inside", insidetextanchor="middle",
+            textfont=dict(color=SCORE_INK[p], size=12),
+            hovertext=[f"<b>{p} pont: {c} válasz</b>" + ("<br>" + "<br>".join(textwrap.wrap(k, 60)) if k else "")
+                       for c, k in zip(counts, codes)], hoverinfo="text"))
+    fig.update_layout(
+        barmode="stack", bargap=0.35,
+        title=dict(text=f"A válaszok kézi pontozása (1–5)<br><sup>{len(s)} válasz; a sávban a válaszok száma, "
+                        "az egér alatt a kérdéskódok</sup>", x=0, font=dict(size=15)) if title else None,
+        height=150 + 62 * len(groups), margin=dict(l=10, r=10, t=80 if title else 20, b=10),
+        xaxis=dict(range=[0, 100], ticksuffix=" %", gridcolor="rgba(128,128,128,0.18)", fixedrange=True),
+        yaxis=dict(autorange="reversed", fixedrange=True, ticksuffix="  "),
+        legend=dict(orientation="h", x=0, y=-0.12, yanchor="top", traceorder="reversed", font=dict(size=11),
+                    itemclick=False, itemdoubleclick=False),
+        plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)", font=dict(color=INK),
+        hoverlabel=dict(align="left", font_size=12))
+    return fig
+
+
+def _scores_bars(scores, title=True):
     """Vízszintes sávok: kézzel pontozott válaszonként a pont (1–5), magyar és angol csoportban."""
     import plotly.graph_objects as go
 

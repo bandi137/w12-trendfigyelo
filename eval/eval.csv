@@ -1,21 +1,61 @@
-kérdés,készítette,hit@1,hit@5,hit@10
-"Hogyan lehet egy nyelvi modell jogi érvelésében külön vizsgálni a jogi kérdések lefedettségét és az érvelés helyességét, és hogyan hat ezekre a RAG, illetve a rubrikákra épülő megerősítéses tanítás?",SuleSz,1,1,1
-"Mit lehet tenni, ha az angol–maráthi gépi fordító félreérti a hiányos vagy hibás központozású mondatokat?",SuleSz,1,1,1
-"Milyen megoldásokkal lehet kis nyelvi modellekből helyben futó, eszközöket használó autonóm ügynököt építeni?",SuleSz,0,1,1
-"Hogyan vizsgálható, hogy egy képet értelmező nyelvi modell a látott bizonyítékot követi-e, amikor az ellentmond a hétköznapi tudásának?",SuleSz,0,0,0
-"Van olyan eszköz a kitalált tudományos hivatkozások ellenőrzésére, amely internetkapcsolat és GPU nélkül is futtatható?",SuleSz,1,1,1
-"Hogyan javítható a többnyelvű következtetés, ha nincsenek helyes válaszokat tartalmazó tanítópéldák és párhuzamos többnyelvű adatok?",SuleSz,0,0,0
-"Hogyan maradhatnak a személyes adatok a saját eszközön úgy, hogy egy külső LLM-nek küldött kérdés az egyszerű kitakaráshoz képest jobban megőrizze az értelmét?",SuleSz,0,0,0
-"Miért járhat több hallucinációval a szigorúbb differenciális adatvédelem egy nyelvi modellnél, és milyen szerepe van ebben a tanítóadatokban szereplő tények gyakoriságának?",SuleSz,1,1,1
-"Hogyan lehet beszédet úgy másik nyelvre fordítani, hogy a teljes hossz mellett a fontosabb belső szünetek időzítése is megmaradjon?",SuleSz,0,1,1
-"Egy pruninggal kisebbített nyelvi modell első válasza gyakrabban hibás. Ebből következik-e, hogy elvesztette a korábbi következtetési képességét?",SuleSz,0,0,0
-"How do studies of text-anonymization metrics connect privacy-risk measurement with HIPAA, GDPR and users' expectations?",SuleSz,1,1,1
-What can a RAG system do when highly relevant but near-duplicate passages waste its context-token budget?,SuleSz,1,1,1
-How can sensitive text be transformed before it is sent to a black-box LLM API while still allowing the model to process it and the client to recover the original text?,SuleSz,1,1,1
-What types of text should a benchmark include to test false and synthetic content detection across low-resource languages?,SuleSz,1,1,1
-"How do LLM essay graders differ from human raters when scoring grammar and conventions, and what does the research suggest about prompt length and bias correction?",SuleSz,1,1,1
-"How can on-policy distillation use a black-box teacher without access to token logits, while avoiding unreliable supervision and policy collapse?",SuleSz,0,1,1
-Why can sentence-level translation benchmarks miss important trade-offs when deploying quantized models for document translation?,SuleSz,1,1,1
-How can a RAG retriever select documents under homomorphic encryption without performing encrypted top-k ranking or an interactive retrieval protocol?,SuleSz,1,1,1
-How can a RAG pipeline defend against poisoned passages that are designed to be retrieved and steer its answers?,SuleSz,0,1,1
-"When unlearning a fact in every language is too costly, how can a model choose a limited set of training languages to reduce access to that fact in other languages?",SuleSz,1,1,1
+kód,kérdés,készítette,hit@1,hit@5,hit@10,helyezés,nyelv_kod,várt cikk
+HU01,"Hogyan mérhető külön, hogy a modell mely jogi kérdésekre tér ki, és helyesen érvel-e? Hogyan hat e két eredményre a RAG és az értékelési szempontokra épülő megerősítéses tanulás?",SuleSz,0,0,0,,hu,2512.01020
+HU02,"Hogyan javítható az angolról maráthira fordítás, ha az eredeti mondatból hiányoznak az írásjelek, vagy rossz helyen állnak?",SuleSz,1,1,1,1,hu,2601.09725
+HU03,"Hogyan építhető kis nyelvi modellekből olyan ügynök, amely helyben fut és önállóan használ eszközöket?",SuleSz,0,0,0,,hu,2602.00887
+HU04,"Mivel tesztelhető, hogy a modell a képre hagyatkozik-e, ha a látvány ellentmond a hétköznapi tapasztalatnak?",SuleSz,0,0,0,,hu,2603.27982
+HU05,Mivel szűrhetők ki a kitalált tudományos hivatkozások internetkapcsolat és GPU nélkül?,SuleSz,0,0,0,,hu,2604.26835
+HU06,Hogyan fejleszthető a többnyelvű következtetés mintamegoldások és párhuzamos nyelvi adatok nélkül?,SuleSz,0,0,0,,hu,2606.01464
+HU07,"Hogyan írható át egy kérdés úgy, hogy a személyes adatok az eszközön maradjanak, de a külső modell többet értsen belőle, mint egyszerű kitakarás után?",SuleSz,0,0,0,,hu,2606.29567
+HU08,"Miért hallucinálhat gyakrabban egy nyelvi modell szigorúbb differenciális adatvédelem mellett? Számít, hányszor szerepelt egy tény a tanítóadatokban?",SuleSz,1,1,1,1,hu,2609.00492
+HU09,"Hogyan tanítható beszédfordító olyan hangfelvételek nélkül, amelyeken ugyanaz a szöveg mindkét nyelven elhangzik?",SuleSz,0,0,0,,hu,2511.20974
+HU10,"Hogyan segíthet az oksági hatás mérése úgy ritkítani egy nyelvi modellt, hogy megőrizze következtetési képességét?",SuleSz,0,0,0,,hu,2606.19350
+EN01,"How well do text anonymisation metrics reflect the requirements of HIPAA and the GDPR, and users’ own expectations of privacy?",SuleSz,1,1,1,1,en,2512.01109
+EN02,How can a RAG system keep near-duplicate passages from using up its context window?,SuleSz,0,0,0,,en,2512.25052
+EN03,"How can a client disguise sensitive text, let a black-box language model process it and still recover the original wording?",SuleSz,0,0,0,,en,2601.22710
+EN04,Which kinds of text belong in a test for detecting false or synthetic content in low-resource languages?,SuleSz,0,0,0,,en,2603.00634
+EN05,How do language models and human markers differ when scoring grammar and writing conventions in essays? What difference do prompt length and bias correction make?,SuleSz,1,1,1,1,en,2604.00259
+EN06,How can on-policy distillation use a black-box teacher without token logits while limiting unreliable feedback and preventing policy collapse?,SuleSz,0,1,1,2,en,2606.01476
+EN07,What trade-offs do sentence-level tests miss when quantised models translate whole documents?,SuleSz,1,1,1,1,en,2607.29397
+EN08,How can a RAG system select documents under homomorphic encryption without encrypted top-k ranking or an interactive retrieval protocol?,SuleSz,1,1,1,1,en,2607.29019
+EN09,How can a RAG system guard against passages planted to appear in searches and distort its answers?,SuleSz,0,0,0,,en,2609.00470
+EN10,"If unlearning a fact in every language costs too much, which training languages should we choose to make it harder to recall elsewhere?",SuleSz,0,1,1,2,en,2609.40286
+HU11,Hogyan ellenőrizhető idősoros adatok alapján egy szöveges állítás?,SuleSz,0,0,0,,hu,2511.01101
+HU12,"Hogyan ismerhető fel szövegfelismerés előtt, hogy elfordítva szkennelték be az oldalt?",SuleSz,0,0,0,,hu,2511.04161
+HU13,"Hogyan tanítható meg a gépi fordító arra, hogy megőrizze a dokumentum eredeti szerkezetét?",SuleSz,0,0,0,,hu,2512.05100
+HU14,"Ha a fordítót külön jutalmazzuk a szólások jó fordításáért, más szövegeken is javul a teljesítménye?",SuleSz,0,0,0,,hu,2601.06307
+HU15,Milyen sakkfeladattal különíthető el a megtanult állások felidézése az általánosítástól?,SuleSz,0,0,0,,hu,2601.16823
+HU16,"Milyen teszttel mérhető, mennyire pontosan írja át a beszédfelismerő a mezőgazdasági témájú beszédet India nyelvein?",SuleSz,1,1,1,1,hu,2602.03868
+HU17,"Hogyan vihető át a szófaji címkézés egyik nyelvről a másikra, ha csak egynyelvű szövegek állnak rendelkezésre?",SuleSz,0,0,0,,hu,2602.09366
+HU18,"Hogyan állítható elő idegen akcentusú beszéd kiejtési szabályokkal, új modell betanítása nélkül?",SuleSz,0,1,1,2,hu,2603.07550
+HU19,"Befolyásolja-e a szakmai bírálatot, hogy egy nyelvtechnológiai tanulmány az angolt vagy más nyelvet vizsgál?",SuleSz,0,0,0,,hu,2604.07119
+HU20,Hogyan értékelhető emberi közreműködéssel egy automatikusan egyszerűsített szöveg?,SuleSz,0,0,0,,hu,2604.08947
+HU21,"Melyik adathalmazon tesztelhető, hogy a fordító a kép alapján fel tud-e oldani egy kétértelmű kifejezést?",SuleSz,0,0,0,,hu,2605.02035
+HU22,Hogyan függ a nyelvek közötti tudásátadás a közös szókincs nagyságától egy többnyelvű fordítómodellben?,SuleSz,0,0,0,,hu,2605.04196
+HU23,"Hol találhatók olyan párbeszédek, amelyekben többen együtt keresik egy sakkfeladvány megoldását?",SuleSz,0,0,0,,hu,2606.04987
+HU24,"Hogyan készíthető szöveges utasításból nagyítható, vektoros kézírás?",SuleSz,1,1,1,1,hu,2606.18788
+HU25,Hogyan javítható a máltai szövegek gépi felismerése szintetikus példákkal és több olvasat összevetésével?,SuleSz,1,1,1,1,hu,2607.00250
+HU26,Melyik gyűjteményben találhatók német és angol egészségügyi szövegek több nehézségi szinten?,SuleSz,1,1,1,1,hu,2608.01158
+HU27,Hogyan mutathatók meg egy szerződés egymásnak ellentmondó kikötései a hozzájuk tartozó szöveghelyekkel együtt?,SuleSz,1,1,1,1,hu,2609.27014
+HU28,"Milyen teszttel mérhető, hogy egy modell szerkeszthető PowerPoint-elemekből újra tud-e építeni egy tudományos ábrát?",SuleSz,1,1,1,1,hu,2609.18844
+HU29,Mennyire zavarják meg a japán nyelvi modelleket az elgépelések és a beviteli rendszerből eredő hibák?,SuleSz,0,1,1,3,hu,2610.01241
+HU30,"Hogyan választhatók ki reprezentatív tesztkérdések, ha még nem ismerjük a modellek pontszámait?",SuleSz,0,0,0,,hu,2607.09739
+EN11,What kinds of word-choice errors occur when machines translate English into Romanian?,SuleSz,1,1,1,1,en,2511.02587
+EN12,Does the place named in a legal question affect how often a language model invents an answer?,SuleSz,0,0,0,,en,2511.06700
+EN13,What has five years of work on SciCap taught us about writing captions for scientific figures?,SuleSz,1,1,1,1,en,2512.21789
+EN14,How can a machine translation system learn to handle newly coined words?,SuleSz,0,0,0,,en,2601.03790
+EN15,Can a single self-supervised encoder represent both spoken and written French?,SuleSz,0,1,1,5,en,2601.05911
+EN16,How can a chatbot retrieve material to answer questions in Algerian Arabic?,SuleSz,1,1,1,1,en,2602.02270
+EN17,How can a speech recogniser keep adapting to Indigenous languages of the Pacific?,SuleSz,1,1,1,1,en,2603.06310
+EN18,"Which features of an accent survive voice cloning, and which differences can listeners hear?",SuleSz,1,1,1,1,en,2604.01562
+EN19,How capable does a language model need to be to check a mathematical proof?,SuleSz,0,1,1,5,en,2604.02450
+EN20,How can a small model show which table entries support its answer?,SuleSz,0,0,0,,en,2605.00199
+EN21,How can we test a model on tables whose layout and structure are both complex?,SuleSz,0,1,1,2,en,2605.05955
+EN22,How does the complexity of the source text affect machine translation quality?,SuleSz,1,1,1,1,en,2606.05421
+EN23,How can reviewers classify errors in machine-translated metaphors?,SuleSz,1,1,1,1,en,2607.00848
+EN24,How can a model match sign language video to written text for translation?,SuleSz,0,1,1,4,en,2607.09126
+EN25,What happens to speech translation when a speaker hesitates or restarts a phrase?,SuleSz,0,1,1,2,en,2608.02138
+EN26,How can an external tool check whether a model’s chess commentary fits the position on the board?,SuleSz,1,1,1,1,en,2608.04240
+EN27,How can a summary of a long report bring together figures from tables and evidence from the text?,SuleSz,0,1,1,5,en,2609.00241
+EN28,How can reviewers detect invented claims in machine-generated peer reviews?,SuleSz,0,0,0,,en,2609.03580
+EN29,Which Arabic speech corpus includes children and adolescents speaking their first or second language?,SuleSz,1,1,1,1,en,2610.05044
+EN30,How can a multilingual translation model be adapted to patent language in two stages?,SuleSz,1,1,1,1,en,2610.16466

@@ -311,6 +311,14 @@ def test_eval_figure_grid_and_scores(tmp_path):
     bar = tf.scores_figure(sc).data[0]
     assert list(bar.x) == [3, 4, 5] and bar.y[0].startswith("HU01 · ")             # magyar elöl, utána angol
     assert tf.load_scores(str(tmp_path / "nincs.csv")) is None
+    many = pd.DataFrame({"kód": [f"HU{i:02d}" for i in range(1, 31)] + [f"EN{i:02d}" for i in range(1, 31)],
+                         "kérdés": "q", "pont": [3] * 20 + [5] * 10 + [2] * 5 + [4] * 25, "indoklás": "",
+                         "nyelv_kod": ["hu"] * 30 + ["en"] * 30})
+    dist = tf.scores_figure(many)
+    assert [t.name for t in dist.data] == ["5 pont", "4 pont", "3 pont", "2 pont", "1 pont"]
+    assert dist.data[0].y[0].startswith("Magyar (30)") and dist.data[0].y[2].startswith("Összesen (60)")
+    assert list(dist.data[2].text) == ["20", "", "20"] and abs(sum(t.x[0] for t in dist.data) - 100) < 1e-9
+    assert "átlag <b>3,67</b>" in dist.data[0].y[0] and "HU21" in dist.data[0].hovertext[0]
 
 
 def test_generate_retries_on_quota(monkeypatch):
