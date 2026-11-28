@@ -46,7 +46,7 @@ Sümegi András ([bandi137](https://github.com/bandi137)), Süle Szilvia ([SuleS
    egyszer letölteni, és a Drive-mappát megosztani.
 
 **Webes felület:** a notebook 7. szakasza elindítja (nyilvános `….gradio.live` link a Colab-munkamenet végéig;
-ha a Gradio megosztó szervere éppen nem érhető el, a cella a Colab saját, csak a futtatónak működő linkjét adja).
+ha a Gradio megosztó szervere éppen nem érhető el, a cella tartalék nyilvános linket nyit egy Cloudflare-alagúttal).
 A felület jelszava a *Secrets* fül `UI_PASSWORD` titka (felhasználónév: `w12`).
 A *Közzététel* gombhoz kell egy `GITHUB_TOKEN` a *Secrets* fülön – útmutató: [`docs/KOZZETETEL.md`](docs/KOZZETETEL.md).
 

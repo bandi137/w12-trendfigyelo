@@ -22,6 +22,7 @@ from .evalviz import eval_figure, eval_view, load_scores, overview_text, scores_
 from .data import download_dates, per_month_limit, sampling_of
 from .publish import PublishError, delete_archives, fetch_file, list_archive, list_dir, pages_url, publish_files
 from .tmap import PULL, map_coords, map_question, topic_map
+from .tunnel import start_tunnel, stop_tunnels
 from .trends import find_topics, growth_note, name_topics, summarize_trends, topic_trends, trend_table
 
 LANG_CHOICES = {"automatikus": None, "magyar": "hu", "angol": "en"}   # a felület választója → rag.ask(lang=)
@@ -126,19 +127,22 @@ def colab_proxy_url(port):
         return None
 
 
-def share_fallback(port, proxy=colab_proxy_url):
+def share_fallback(port, proxy=colab_proxy_url, tunnel=start_tunnel):
     """Ha a nyilvános gradio.live link nem jött létre (a Gradio megosztó szervere nem érhető el), a felület ettől
-    még fut: kiírja, mi történt, és Colabban a saját böngészőben megnyitható linket ad."""
-    url = proxy(port)
-    msg = ("⚠ A nyilvános gradio.live link most nem jött létre: a Gradio megosztó szervere nem érhető el "
-           "(állapota: https://status.gradio.app). A felület ettől még fut.")
-    if url:
-        msg += (f"\n  Saját böngészőben, a Colabba bejelentkezve megnyitható: {url}\n"
-                "  (Ez a link másnak nem adható tovább. Nyilvános linkhez néhány perc múlva futtasd újra a cellát.)")
-    else:
-        msg += " Néhány perc múlva futtasd újra a cellát."
-    print(msg)
-    return url
+    még fut. Tartalék nyilvános linket nyit egy Cloudflare-alagúttal (tunnel.py), és Colabban a futtató saját
+    linkjét is kiírja. Visszaad: a nyilvános cím (vagy None)."""
+    print("⚠ A nyilvános gradio.live link most nem jött létre: a Gradio megosztó szervere nem érhető el "
+          "(állapota: https://status.gradio.app). A felület ettől még fut; tartalék link készül…")
+    public = tunnel(port)
+    if public:
+        print(f"\n  🔗 Nyilvános link (Cloudflare-alagút, ugyanúgy jelszóval védve): {public}\n"
+              "     Ezt bárki megnyithatja, akinek elküldöd; a Colab-munkamenet végéig él.")
+    own = proxy(port)
+    if own:
+        print(f"  Csak neked (ebben a böngészőben, a notebookot futtató Google-fiókkal): {own}")
+    if not public:
+        print("  Nyilvános linkhez néhány perc múlva futtasd újra a cellát.")
+    return public
 
 
 def scores_from_repo(repo_dir):
@@ -719,6 +723,12 @@ class TrendApp:
         elif share:
             raise RuntimeError("A nyilvános felület jelszó nélkül nem indul el. Adj meg egy UI_PASSWORD titkot a "
                                "Colab 🔑 Secrets fülön (és engedélyezd a notebooknak), majd futtasd újra ezt a cellát.")
+        try:                                                       # a cella újrafuttatásakor a korábbi felület
+            import gradio as gr                                    # és alagút leáll, így nem gyűlnek a portok
+            gr.close_all()
+        except Exception:
+            pass
+        stop_tunnels()
         self.ui = self.build_ui()
         if not blocks_takes_css():                                 # Gradio 6: a CSS a launch() paramétere
             kwargs.setdefault("css", UI_CSS)

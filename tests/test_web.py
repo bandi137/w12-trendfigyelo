@@ -660,13 +660,51 @@ def test_map_menu_opens_upwards_when_narrow():
 
 def test_share_fallback_message(capsys):
     from trendfigyelo.app import share_fallback
-    url = share_fallback(7860, proxy=lambda port: f"https://proxy.example/{port}/")
+    url = share_fallback(7860, proxy=lambda port: f"https://proxy.example/{port}/",
+                         tunnel=lambda port: "https://abc-def.trycloudflare.com")
     out = capsys.readouterr().out
-    assert url == "https://proxy.example/7860/" and "gradio.live link most nem jött létre" in out
-    assert "https://proxy.example/7860/" in out and "másnak nem adható tovább" in out
-    assert share_fallback(7860, proxy=lambda port: None) is None
+    assert url == "https://abc-def.trycloudflare.com" and "gradio.live link most nem jött létre" in out
+    assert "Nyilvános link (Cloudflare-alagút" in out and "https://proxy.example/7860/" in out
+    assert share_fallback(7860, proxy=lambda port: None, tunnel=lambda port: None) is None
     assert "futtasd újra a cellát" in capsys.readouterr().out
 
+
+def test_tunnel_reads_url_from_cloudflared_output():
+    import io
+    from trendfigyelo import tunnel
+    assert tunnel.find_url(["INF Starting tunnel", "INF |  https://cat-dog-1.trycloudflare.com  |"]) == \
+        "https://cat-dog-1.trycloudflare.com"
+    assert tunnel.find_url(["semmi"]) is None
+    assert tunnel.find_url(['failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel"']) is None
+
+    class Failed:
+        def __init__(self, *a, **kw):
+            self.stdout = io.StringIO('INF Requesting new quick Tunnel\nfailed to request quick Tunnel: Post '
+                                      '"https://api.trycloudflare.com/tunnel": no such host\n')
+
+        def terminate(self):
+            pass
+    assert tunnel.start_tunnel(7861, timeout=5, popen=Failed, binary=lambda: "x") is None
+
+    class Proc:
+        def __init__(self, *a, **kw):
+            self.args = a[0]
+            self.stdout = io.StringIO("INF Requesting new quick Tunnel\n"
+                                      "INF |  https://alma-korte-3.trycloudflare.com  |\nINF Registered\n")
+            self.terminated = False
+
+        def terminate(self):
+            self.terminated = True
+    url = tunnel.start_tunnel(7861, timeout=5, popen=Proc, binary=lambda: "/x/cloudflared")
+    assert url == "https://alma-korte-3.trycloudflare.com"
+    proc = tunnel._PROCS[-1]
+    assert proc.args[:4] == ["/x/cloudflared", "tunnel", "--url", "http://127.0.0.1:7861"]
+    tunnel.stop_tunnels()
+    assert proc.terminated and tunnel._PROCS == []
+
+    def broken(*a, **kw):
+        raise OSError("nincs hálózat")
+    assert tunnel.start_tunnel(7861, popen=broken, binary=lambda: "x") is None
 
 def test_data_checksum(tmp_path):
     from trendfigyelo.app import data_checksum
